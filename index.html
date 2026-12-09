@@ -3,353 +3,323 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lens Grid Demo</title>
-<meta name="claude:search" content="An interactive WebGL demo of a filmic project grid: image cards ripple, fold back into the distance as they scroll toward the top, and the whole frame goes through a lens pass with barrel distortion, chromatic aberration, vignette and film grain. Scroll or drag to move, move the mouse to tilt the camera and stir a GPU fluid simulation that pushes and smears the cards; hovering a card brings it into sharp focus while the others dim. Tweak every layer in a settings panel. Resembles award-winning studio portfolio sites built with three.js.">
+<title>Lens Grid Studio</title>
+<meta name="description" content="A real-time 3D home page study: a pastel room flooded with reflective water, an iridescent pearl, a lilac meadow beyond the arches, a filmic lens pass and a custom cursor that stirs the water.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
-/*
-VOICE: a quiet studio portfolio, filmed rather than printed.
-IDEA: a camera looking at prints laid on a table; the lens itself is part of the look.
-PICTURE: the full-screen WebGL grid, every layer live and tweakable.
-COLOUR and TYPE: warm paper grey and near-black ink; Inter Tight with Instrument Serif italic for accent words.
-LAYOUT: fixed header, centred title and filter pills, cards scroll and fold behind them; settings top-right.
-*/
-:root{--bg:#e8e6e3;--ink:#1c1c1c;--pill:#ffffff;--soft:rgba(28,28,28,.55);--line:rgba(28,28,28,.14)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#151515;--ink:#ece9e4;--pill:#262626;--soft:rgba(236,233,228,.6);--line:rgba(236,233,228,.16)}}
-:root[data-theme=dark]{--bg:#151515;--ink:#ece9e4;--pill:#262626;--soft:rgba(236,233,228,.6);--line:rgba(236,233,228,.16)}
+:root{color-scheme:light;--ink:#231f20;--paper:#f2dcd6;--white:#fff;--ease:cubic-bezier(.19,1,.22,1)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
+body{margin:0;background:#e9cfd0;color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+@media (hover:hover) and (pointer:fine){body,a,button{cursor:none}}
+a{color:inherit;text-decoration:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
-header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px max(3vw,16px);pointer-events:none;z-index:3}
-.brand{font-weight:600;font-size:22px;letter-spacing:-.03em}
-.brand i{font-family:"Instrument Serif",serif;font-weight:400;font-size:25px;letter-spacing:0}
-.hint{font-size:14px;color:var(--soft)}
-.hero{position:fixed;left:0;right:0;top:clamp(64px,9vh,96px);text-align:center;z-index:2;pointer-events:none;padding:0 16px}
-h1{margin:0;font-weight:600;font-size:clamp(36px,6vw,72px);line-height:1.02;letter-spacing:-.045em;text-wrap:balance}
-h1 i{font-family:"Instrument Serif",serif;font-weight:400;letter-spacing:-.01em}
-.pills{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:18px;padding:4px;border-radius:99px;background:color-mix(in srgb,var(--pill) 70%,transparent);backdrop-filter:blur(8px);pointer-events:auto}
-.pills button{font:inherit;font-size:14px;color:var(--ink);background:var(--pill);border:1px solid var(--line);border-radius:99px;padding:8px 14px;min-height:36px;cursor:pointer;transition:background .4s cubic-bezier(.19,1,.22,1),color .4s cubic-bezier(.19,1,.22,1)}
-.pills button sup{font-size:10px;margin-left:2px}
-.pills button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.pills button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.foot{position:fixed;left:max(3vw,16px);right:max(3vw,16px);bottom:18px;display:flex;justify-content:space-between;gap:12px;align-items:end;z-index:2;pointer-events:none;font-size:13px;color:var(--soft)}
-.foot b{display:inline-block;font-weight:400;color:var(--ink);background:var(--pill);border:1px solid var(--line);border-radius:99px;padding:8px 14px}
-#msg{position:fixed;inset:0;display:grid;place-items:center;z-index:5;font-size:15px;color:var(--soft);pointer-events:none;text-align:center;padding:24px}
-#toast{position:fixed;left:50%;bottom:64px;transform:translate(-50%,20px);opacity:0;z-index:6;background:var(--ink);color:var(--bg);border-radius:99px;padding:10px 18px;font-size:14px;transition:.5s cubic-bezier(.19,1,.22,1);pointer-events:none;white-space:nowrap}
-#toast.on{opacity:1;transform:translate(-50%,0)}
-.lil-gui.root{position:fixed;top:68px;right:max(3vw,16px);z-index:4;--width:260px;--font-family:"Inter Tight",system-ui,sans-serif;--font-size:12px;--input-font-size:12px}
-@media (max-width:600px){.hint{display:none}.foot .note{display:none}.lil-gui.root{top:auto;bottom:64px;right:16px;left:16px;--width:auto;max-height:50vh;overflow:auto}}
+
+/* chrome */
+header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px max(2.4vw,16px);z-index:5;opacity:0;transition:opacity 1.2s var(--ease) .4s}
+.ready header,.ready .bar,.ready #cta{opacity:1}
+.brand{font-size:clamp(22px,2vw,30px);font-weight:500;letter-spacing:-.04em}
+.brand i{font-family:"Instrument Serif",serif;font-weight:400;letter-spacing:-.01em}
+nav{display:flex;align-items:center;gap:clamp(14px,1.8vw,30px);font-size:clamp(15px,1.15vw,19px)}
+nav a{position:relative}
+nav a::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .5s var(--ease)}
+nav a:hover::after{transform:scaleX(1);transform-origin:left}
+nav a[aria-current]{font-family:"Instrument Serif",serif;font-style:italic;font-size:1.12em}
+.round{width:52px;height:52px;border-radius:50%;border:0;background:var(--white);color:var(--ink);display:grid;place-items:center;padding:0;transition:transform .5s var(--ease)}
+.round:hover{transform:scale(1.08)}
+.round:focus-visible,.pill:focus-visible,#cta:focus-visible,nav a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.dots{display:flex;gap:6px}.dots i{width:5px;height:5px;border-radius:50%;background:var(--ink);transition:transform .4s var(--ease)}
+.round:hover .dots i{transform:translateY(-2px)}
+
+.bar{position:fixed;left:max(2.4vw,16px);right:max(2.4vw,16px);bottom:22px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;z-index:5;opacity:0;transition:opacity 1.2s var(--ease) .6s}
+.bar .left{display:flex;gap:14px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 26px;border-radius:99px;border:1.5px solid var(--white);color:var(--white);font-size:clamp(15px,1.1vw,18px);background:transparent;transition:background .5s var(--ease),color .5s var(--ease)}
+.pill:hover{background:var(--white);color:var(--ink)}
+.bars{display:flex;gap:2.5px;align-items:end;height:14px}
+.bars i{width:2.5px;background:var(--ink);border-radius:2px;animation:eq 1.1s ease-in-out infinite}
+.bars i:nth-child(2){animation-delay:-.3s}.bars i:nth-child(3){animation-delay:-.6s}.bars i:nth-child(4){animation-delay:-.15s}
+.fx-off .bars i{animation:none;height:3px}
+@keyframes eq{0%,100%{height:4px}50%{height:14px}}
+.copy{justify-self:end;color:var(--white);font-size:clamp(15px,1.1vw,18px)}
+#cta{position:fixed;left:50%;transform:translate(-50%,10px);z-index:5;opacity:0;display:inline-flex;align-items:center;gap:10px;height:50px;padding:0 28px;border-radius:99px;background:var(--white);font-size:clamp(15px,1.15vw,19px);transition:opacity 1s var(--ease) 1.1s,transform 1s var(--ease) 1.1s}
+.ready #cta{transform:translate(-50%,0)}
+#cta:hover .arw{transform:translate(2px,2px)}
+.arw{transition:transform .4s var(--ease)}
+
+/* menu */
+#menu{position:fixed;top:12px;right:12px;width:min(420px,calc(100vw - 24px));padding:90px 34px 30px;border-radius:22px;background:var(--white);z-index:4;transform:translateY(-12px) scale(.96);transform-origin:top right;opacity:0;visibility:hidden;transition:opacity .5s var(--ease),transform .6s var(--ease),visibility 0s .6s}
+#menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .5s var(--ease),transform .6s var(--ease)}
+#menu a{display:flex;align-items:baseline;gap:12px;font-size:clamp(34px,4vw,48px);line-height:1.2;letter-spacing:-.04em}
+#menu a small{font-size:12px;letter-spacing:0;opacity:.5}
+#menu a:hover{font-family:"Instrument Serif",serif;font-style:italic;letter-spacing:-.01em}
+#menu p{margin:26px 0 0;font-size:14px;opacity:.6}
+
+/* intro */
+#intro{position:fixed;inset:0;z-index:20;background:#ecd9d5;display:grid;place-items:center;text-align:center;transition:opacity 1.4s var(--ease),visibility 0s 1.4s}
+#intro.gone{opacity:0;visibility:hidden}
+#intro .mark{font-size:20px;font-weight:500;letter-spacing:-.03em}
+#intro .mark i{font-family:"Instrument Serif",serif;font-weight:400}
+#intro p{max-width:340px;margin:14px auto 22px;font-size:15px;line-height:1.4;opacity:.75}
+#enter{height:46px;padding:0 26px;border-radius:99px;border:0;background:var(--white);color:var(--ink);font:inherit;display:inline-flex;align-items:center;gap:8px;opacity:.35;pointer-events:none;transition:opacity .6s var(--ease)}
+#enter.on{opacity:1;pointer-events:auto}
+#pct{display:block;margin-top:18px;font-size:12px;font-variant-numeric:tabular-nums;opacity:.5}
+
+/* cursor */
+#cur{position:fixed;left:0;top:0;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:1.5px solid var(--ink);pointer-events:none;z-index:30;opacity:0;transition:opacity .4s,background-color .4s var(--ease),border-color .4s var(--ease);will-change:transform}
+#cur.show{opacity:1}
+#cur.hot{background-color:rgba(255,255,255,.35);border-color:rgba(35,31,32,.6)}
+#cur.light{border-color:#fff}
+#dot{position:fixed;left:0;top:0;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--ink);pointer-events:none;z-index:31;opacity:0;transition:opacity .4s}
+#dot.show{opacity:1}
+@media (hover:none),(pointer:coarse){#cur,#dot{display:none}}
+
+.lil-gui.root{position:fixed;bottom:84px;right:max(2.4vw,16px);z-index:6;--width:250px;--font-family:"Inter Tight",system-ui,sans-serif;--font-size:12px;--input-font-size:12px}
+.note{position:fixed;right:max(2.4vw,16px);top:84px;z-index:3;font-size:12px;color:rgba(35,31,32,.55);opacity:0;transition:opacity 1s .8s}
+.ready .note{opacity:1}
+@media (max-width:700px){nav a{display:none}.bar{grid-template-columns:auto 1fr auto}.pill{height:44px;padding:0 18px}.note{display:none}.lil-gui.root{left:16px;right:16px;--width:auto;max-height:45vh;overflow:auto}}
+@media (prefers-reduced-motion:reduce){.bars i{animation:none;height:6px}}
 </style>
 </head>
 <body>
-<canvas id="gl" aria-label="Interactive WebGL project grid"></canvas>
-<header><div class="brand">lens<i>/grid</i></div><div class="hint">Scroll or drag · move the mouse to stir · press L to toggle the lens</div></header>
-<div class="hero">
-  <h1>Selected <i>work</i></h1>
-  <div class="pills" id="pills" role="group" aria-label="Filter projects"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Building the improbable: a brand, digital and motion studio</h1>
+
+<header>
+  <a class="brand" href="index.html" data-hot>lens<i>/grid</i> studio</a>
+  <nav>
+    <a href="index.html" aria-current="page" data-hot>Index</a>
+    <a href="work.html" data-hot>Work</a>
+    <a href="https://github.com/sujankamble/lens-grid-demo" data-hot>Source</a>
+    <button class="round" id="menuBtn" aria-label="Open menu" aria-expanded="false" data-hot><span class="dots"><i></i><i></i></span></button>
+  </nav>
+</header>
+
+<div id="menu" role="dialog" aria-label="Menu">
+  <a href="index.html" data-hot><small>01</small>Index</a>
+  <a href="work.html" data-hot><small>02</small>Work</a>
+  <a href="https://github.com/sujankamble/lens-grid-demo" data-hot><small>03</small>Source</a>
+  <p>A real-time three.js study. Move the cursor over the water to stir it; scroll to drift into the room.</p>
 </div>
-<div class="foot"><b>Scroll to move</b><span class="note">Effect study · covers and project names are generated samples</span></div>
-<div id="msg">Loading three.js…</div>
-<div id="toast"></div>
+
+<a id="cta" href="work.html" data-hot>View our work <svg class="arw" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 3.5V10H3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+
+<div class="bar">
+  <div class="left">
+    <button class="round" id="fxBtn" aria-label="Toggle lens effects" title="Toggle lens effects (L)" data-hot><span class="bars"><i></i><i></i><i></i><i></i></span></button>
+    <a class="pill" href="work.html" data-hot>Explore the work grid</a>
+  </div>
+  <button class="round" id="guiBtn" aria-label="Open effect settings" title="Effect settings" data-hot><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18M5 7.5h14M5 16.5h14"/></svg></button>
+  <span class="copy">©2026</span>
+</div>
+<div class="note">Real-time study · generated scene, not a render</div>
+
+<div id="intro">
+  <div>
+    <div class="mark">lens<i>/grid</i> studio</div>
+    <p>A brand, digital and motion study, built live in the browser with three.js.</p>
+    <button id="enter" data-hot>Enter <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 3.5V10H3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+    <span id="pct">Loading 0%</span>
+  </div>
+</div>
+<div id="cur"></div><div id="dot"></div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","lil-gui":"https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"}}
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "lil-gui":"https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import GUI from 'lil-gui';
 {
-const msg = document.getElementById('msg');
-const canvas = document.getElementById('gl');
-let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); }
-catch (e) { msg.textContent = 'This demo needs WebGL, which this browser could not start.'; throw e; }
-
-THREE.ColorManagement.enabled = false;
-renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-const DPR = Math.min(window.devicePixelRatio || 1, 2);
-renderer.setPixelRatio(DPR);
+const $ = s => document.querySelector(s);
+const pct = $('#pct'), enterBtn = $('#enter');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
 
-/* ---------- parameters (all live in the panel) ---------- */
 const P = {
-  lens: true, bendAmount: -0.15, maxDistort: 0.4, vignette: 0.05, grain: 0.07,
-  ripple: reduce ? 3 : 12, fold: 1200, foldStart: 100, foldEnd: 700, ease: 0.05,
-  drift: reduce ? 0 : 1, tilt: 1, fog: true, flakes: true, arches: true,
-  fluid: true, push: 14, glow: 0.08, smear: 0.003, force: 1, brush: 0.0025, dissipation: 0.975, iterations: 10, showFluid: false,
-  focus: true, focusClean: 1, focusGrain: 0.8, dim: 0.35, calm: true, zoom: 1.1
+  lens: true, bendAmount: -0.15, maxDistort: 0.4, vignette: 0.06, grain: 0.06, exposure: 1.05,
+  reflect: 0.78, ripple: 1, fluidRipple: 1, smear: 0.003,
+  tilt: 1, drift: reduce ? 0 : 1, sun: 2.6, stretch: true
 };
 
-/* ---------- sample projects with procedural covers ---------- */
-const DATA = [
-  ['Monolith', 'Immersive Website', 'digital'], ['Desk OS', 'Website Design', 'digital'],
-  ['Orbit Lab', 'Interactive Globe', 'digital'], ['Contour', 'Generative Motion', 'motion'],
-  ['Signal Fest', 'Festival Identity', 'branding'], ['Archway', '3D Interior Study', 'experiment'],
-  ['Bloom Skin', 'Campaign Visuals', 'branding'], ['Tide Report', 'Data Story', 'digital'],
-  ['Prism', 'Shader Experiment', 'experiment'], ['Halo', 'Product Film', 'motion'],
-  ['Blockwork', 'Brand Identity', 'branding'], ['Fieldnotes', 'WebGL Particles', 'experiment']
-];
-const CW = 1024, CH = 538;
-const lg = (x, x0, y0, x1, y1, stops) => { const g = x.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g; };
-const rg = (x, cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g; };
-const DRAW = {
-  Monolith(x) {
-    x.fillStyle = lg(x, 0, 0, 0, CH, ['#0a1640', '#1d3f8f', '#08122e']); x.fillRect(0, 0, CW, CH);
-    x.fillStyle = '#0b1a44'; x.beginPath(); x.moveTo(0, 380); x.quadraticCurveTo(220, 250, 420, 380); x.fill();
-    x.beginPath(); x.moveTo(600, 380); x.quadraticCurveTo(860, 230, CW, 330); x.lineTo(CW, 380); x.fill();
-    x.shadowColor = '#7cc2ff'; x.shadowBlur = 80;
-    x.fillStyle = lg(x, 0, 140, 0, 380, ['#cfe9ff', '#5d9cf0', '#2a5bc4']); x.fillRect(400, 150, 230, 230);
-    x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.moveTo(400, 150); x.lineTo(450, 115); x.lineTo(680, 115); x.lineTo(630, 150); x.fill();
-    x.fillStyle = 'rgba(20,60,150,.6)'; x.beginPath(); x.moveTo(630, 150); x.lineTo(680, 115); x.lineTo(680, 345); x.lineTo(630, 380); x.fill();
-    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(150,200,255,${0.05 + Math.random() * 0.15})`; x.fillRect(Math.random() * CW, 385 + i * 4, 60 + Math.random() * 300, 1.5); }
-  },
-  'Desk OS'(x) {
-    x.fillStyle = lg(x, 0, 0, 0, CH, ['#d8c6b2', '#bda48c']); x.fillRect(0, 0, CW, CH);
-    x.fillStyle = '#8d6e55'; x.fillRect(0, 430, CW, 108);
-    x.fillStyle = '#1b1b1f'; x.beginPath(); x.roundRect(300, 120, 440, 290, 14); x.fill();
-    const cols = ['#ff6b4a', '#ffd166', '#06d6a0', '#118ab2', '#ef476f', '#f4f1de'];
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) { x.fillStyle = cols[(r * 7 + c) % 6]; x.fillRect(330 + c * 56, 150 + r * 62, 44, 50); }
-    x.fillStyle = '#b9b9be'; x.beginPath(); x.moveTo(270, 410); x.lineTo(770, 410); x.lineTo(800, 440); x.lineTo(240, 440); x.fill();
-    x.fillStyle = '#5a7a4f'; x.beginPath(); x.ellipse(140, 300, 60, 120, -0.3, 0, 7); x.fill();
-    x.fillStyle = '#6f8fb3'; x.fillRect(850, 330, 70, 100);
-  },
-  'Orbit Lab'(x) {
-    x.fillStyle = rg(x, 512, 300, 700, ['#0d3a52', '#04131f']); x.fillRect(0, 0, CW, CH);
-    x.shadowColor = '#8fd3ff'; x.shadowBlur = 70;
-    x.fillStyle = rg(x, 440, 260, 300, ['#8fcbe9', '#2b6a99', '#0a2438']); x.beginPath(); x.arc(512, 330, 230, 0, 7); x.fill();
-    x.shadowBlur = 0; x.save(); x.beginPath(); x.arc(512, 330, 230, 0, 7); x.clip();
-    x.fillStyle = 'rgba(190,170,120,.65)'; [[430, 260, 70, 40], [560, 330, 90, 55], [470, 420, 50, 30], [620, 220, 40, 25]].forEach(([a, b, c, d]) => { x.beginPath(); x.ellipse(a, b, c, d, 0.6, 0, 7); x.fill(); });
-    x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.arc(640, 400, 260, 0, 7); x.fill(); x.restore();
-    for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.6})`; x.fillRect(Math.random() * CW, Math.random() * CH, 1.5, 1.5); }
-  },
-  Contour(x) {
-    x.fillStyle = '#14110d'; x.fillRect(0, 0, CW, CH); x.lineWidth = 2;
-    for (let k = 0; k < 44; k++) {
-      x.strokeStyle = `rgba(214,180,120,${0.25 + 0.5 * Math.sin(k * 0.4) ** 2})`; x.beginPath();
-      for (let px = 0; px <= CW; px += 8) { const y = -20 + k * 13 + Math.sin(px * 0.009 + k * 0.3) * 34 + Math.sin(px * 0.023 - k * 0.5) * 16; px ? x.lineTo(px, y) : x.moveTo(px, y); }
-      x.stroke();
-    }
-  },
-  'Signal Fest'(x) {
-    x.fillStyle = lg(x, 0, 0, CW, 0, ['#ff5a36', '#ff9ad5', '#7b6cff']); x.fillRect(0, 0, CW, CH);
-    x.font = '800 210px "Inter Tight", sans-serif'; x.textBaseline = 'middle';
-    x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText('SIGNAL', -40, 280);
-    x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 3; x.strokeText('SIGNAL', 120, 110); x.strokeText('SIGNAL', 120, 450);
-  },
-  Archway(x) {
-    x.fillStyle = '#edd9d2'; x.fillRect(0, 0, CW, CH);
-    x.fillStyle = lg(x, 0, 380, 0, CH, ['#c9b8c8', '#9f9bc0']); x.fillRect(0, 380, CW, 158);
-    [[110, 170], [430, 170], [750, 170]].forEach(([ax, w]) => {
-      x.fillStyle = '#f6e8e2'; x.fillRect(ax - 40, 40, w + 80, 340);
-      x.fillStyle = lg(x, 0, 90, 0, 380, ['#c8d4f5', '#e8c9dc']); x.beginPath(); x.moveTo(ax, 380); x.lineTo(ax, 90 + w / 2); x.arc(ax + w / 2, 90 + w / 2, w / 2, Math.PI, 0); x.lineTo(ax + w, 380); x.fill();
-      x.fillStyle = 'rgba(246,232,226,.35)'; x.fillRect(ax - 40, 392, w + 80, 70);
-    });
-  },
-  'Bloom Skin'(x) {
-    x.fillStyle = lg(x, 0, 0, CW, CH, ['#f6d5e3', '#cfd8ff']); x.fillRect(0, 0, CW, CH);
-    [['#ffb3c7', 200, 160, 220], ['#b8c7ff', 800, 380, 260], ['#ffe2a8', 620, 120, 180], ['#d6b8ff', 330, 430, 200]].forEach(([c, a, b, r]) => { x.fillStyle = rg(x, a, b, r, [c, 'rgba(255,255,255,0)']); x.fillRect(0, 0, CW, CH); });
-    x.shadowColor = 'rgba(80,40,80,.25)'; x.shadowBlur = 40; x.shadowOffsetY = 20;
-    x.fillStyle = '#fff'; x.beginPath(); x.roundRect(452, 120, 120, 300, 30); x.fill();
-    x.shadowColor = 'transparent'; x.fillStyle = '#f0a3bb'; x.beginPath(); x.roundRect(472, 90, 80, 50, 12); x.fill();
-  },
-  'Tide Report'(x) {
-    x.fillStyle = lg(x, 0, 0, 0, CH, ['#ffe9d6', '#f7c6a3', '#2f5d8a', '#163a5e']); x.fillRect(0, 0, CW, CH);
-    x.fillStyle = 'rgba(255,240,220,.9)'; x.beginPath(); x.arc(760, 230, 60, 0, 7); x.fill();
-    for (let k = 0; k < 14; k++) {
-      x.strokeStyle = `rgba(255,255,255,${0.15 + k * 0.03})`; x.lineWidth = 2; x.beginPath();
-      for (let px = 0; px <= CW; px += 10) { const y = 300 + k * 17 + Math.sin(px * 0.02 + k) * (3 + k * 0.6); px ? x.lineTo(px, y) : x.moveTo(px, y); }
-      x.stroke();
-    }
-  },
-  Prism(x) {
-    x.fillStyle = '#101018'; x.fillRect(0, 0, CW, CH); x.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 26; i++) {
-      const cx = 200 + Math.random() * 620, cy = 60 + Math.random() * 420, s = 60 + Math.random() * 160, h = (i * 37) % 360;
-      x.fillStyle = `hsla(${h},70%,55%,.22)`; x.beginPath(); x.moveTo(cx, cy - s); x.lineTo(cx + s, cy + s * 0.7); x.lineTo(cx - s, cy + s * 0.7); x.fill();
-    }
-    x.globalCompositeOperation = 'source-over';
-  },
-  Halo(x) {
-    x.fillStyle = '#050505'; x.fillRect(0, 0, CW, CH);
-    x.shadowColor = '#ffb36b'; x.shadowBlur = 70; x.strokeStyle = '#ffcf99'; x.lineWidth = 22;
-    x.beginPath(); x.arc(512, 269, 170, 0, 7); x.stroke();
-    x.shadowBlur = 30; x.fillStyle = rg(x, 490, 250, 70, ['#fff3e0', '#c9864a']); x.beginPath(); x.arc(512, 269, 60, 0, 7); x.fill();
-  },
-  Blockwork(x) {
-    x.fillStyle = '#efe6da'; x.fillRect(0, 0, CW, CH);
-    const box = (cx, cy, s, h, c) => {
-      x.fillStyle = c[0]; x.beginPath(); x.moveTo(cx, cy - h); x.lineTo(cx + s, cy - h - s / 2); x.lineTo(cx, cy - h - s); x.lineTo(cx - s, cy - h - s / 2); x.fill();
-      x.fillStyle = c[1]; x.beginPath(); x.moveTo(cx - s, cy - h - s / 2); x.lineTo(cx, cy - h); x.lineTo(cx, cy); x.lineTo(cx - s, cy - s / 2); x.fill();
-      x.fillStyle = c[2]; x.beginPath(); x.moveTo(cx + s, cy - h - s / 2); x.lineTo(cx, cy - h); x.lineTo(cx, cy); x.lineTo(cx + s, cy - s / 2); x.fill();
-    };
-    const pal = [['#f4c9a8', '#d98c5f', '#b9643d'], ['#f2e3c9', '#cdb38a', '#a8895c'], ['#e8b4a0', '#c66f55', '#97492f']];
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) box(150 + c * 150 + (r % 2) * 75, 200 + r * 85, 60, 20 + ((r * 7 + c * 3) % 5) * 22, pal[(r + c) % 3]);
-  },
-  Fieldnotes(x) {
-    x.fillStyle = '#0f2a1f'; x.fillRect(0, 0, CW, CH);
-    for (let r = 1; r < 28; r++) {
-      const z = r / 28, y = 120 + z * z * 420, s = 0.6 + z * 4;
-      for (let c = -20; c <= 20; c++) { const px = 512 + c * (10 + z * 40); x.fillStyle = `rgba(200,242,160,${0.2 + z * 0.7})`; x.beginPath(); x.arc(px, y + Math.sin(c * 0.5 + r) * 4 * z, s, 0, 7); x.fill(); }
-    }
-  }
-};
-
-/* ---------- three.js scene ---------- */
-const scene = new THREE.Scene();
-const camZ = 1000;
-const camera = new THREE.PerspectiveCamera(45, 1, 10, 5000);
-const rt = new THREE.WebGLRenderTarget(2, 2);
+/* ---------- renderer ---------- */
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const DPR = Math.min(devicePixelRatio || 1, 1.75);
+renderer.setPixelRatio(DPR);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 let W = innerWidth, H = innerHeight;
-const theme = { bg: new THREE.Color(), ink: new THREE.Color(), inkCss: '#1c1c1c' };
-scene.fog = new THREE.Fog(0xffffff, 1100, 2400);
+const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
 
-const shared = {
-  u_time: { value: 0 }, u_ripple: { value: P.ripple }, u_fold: { value: P.fold },
-  u_bendPoint: { value: new THREE.Vector2() },
-  fogColor: { value: new THREE.Color() }, fogNear: { value: 1100 }, fogFar: { value: 2400 },
-  u_fluidTex: { value: null }, u_fluidPush: { value: 18 }, u_fluidGlow: { value: 0.08 }
-};
-const cardVert = `
-uniform float u_time; uniform float u_ripple; uniform float u_fold; uniform vec2 u_bendPoint;
-uniform sampler2D u_fluidTex; uniform float u_fluidPush; uniform float u_calm;
-varying vec2 vUv; varying float zPos; varying float vFluid;
-void main(){
-  vUv = uv;
-  vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
-  float noise = sin((wp.x - wp.y * 0.1) * 0.03 - u_time * 1.1 + cos(wp.z * 0.04) * 10.) * 50.;
-  vec3 p = position;
-  float ripple = sin((wp.x - wp.y) * 0.02 - u_time * 2.) * u_ripple * (1. - u_calm);   // constant diagonal wave (stills on focus)
-  p.z += ripple;
-  float f = smoothstep(u_bendPoint.x, u_bendPoint.y, wp.y);             // 0 below the bend, 1 near the top
-  p.z -= u_fold * f + noise * f;                                         // fold back into the distance
-  zPos = ripple;
-  // fluid: find where this vertex lands on screen, read the fluid velocity there, push the vertex along it
-  vec4 ep = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-  vec2 fv = texture2D(u_fluidTex, ep.xy / ep.w * 0.5 + 0.5).xy;
-  vec2 off = fv * u_fluidPush * (1. - u_calm); float ol = length(off); if (ol > 36.) off *= 36. / ol;
-  p.xy += off / vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));   // px → local units
-  vFluid = length(fv);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}`;
-const cardFrag = `
-uniform sampler2D uTexture; uniform vec2 u_imageSize; uniform vec2 u_meshSize;
-uniform float u_innerScale; uniform float u_opacity; uniform float u_isLabel;
-uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; uniform float u_fluidGlow; uniform float u_dim;
-varying vec2 vUv; varying float zPos; varying float vFluid;
-vec2 coverUv(vec2 s, vec2 i, vec2 uv){
-  float sr = s.x / s.y, ir = i.x / i.y;
-  vec2 n = sr < ir ? vec2(i.x * (s.y / i.y), s.y) : vec2(s.x, i.y * (s.x / i.x));
-  vec2 o = (sr < ir ? vec2((n.x - s.x) / 2.0, 0.0) : vec2(0.0, (n.y - s.y) / 2.0)) / n;
-  return uv * s / n + o;
+const scene = new THREE.Scene();
+const FOG = new THREE.Color('#e9cdd3');
+scene.fog = new THREE.Fog(FOG, 22, 75);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+/* ---------- materials ---------- */
+const noiseCanvas = document.createElement('canvas'); noiseCanvas.width = noiseCanvas.height = 256;
+{ const x = noiseCanvas.getContext('2d'), d = x.createImageData(256, 256);
+  for (let i = 0; i < d.data.length; i += 4) { const v = 110 + Math.random() * 60 + Math.sin(i * 0.0007) * 20; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); }
+const plasterTex = new THREE.CanvasTexture(noiseCanvas); plasterTex.wrapS = plasterTex.wrapT = THREE.RepeatWrapping; plasterTex.repeat.set(5, 5);
+const plaster = (hex, envI = 0.28) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.94, bumpMap: plasterTex, bumpScale: 0.6, envMapIntensity: envI });
+const wallMat = plaster('#eab9b1'), stepMat = plaster('#f3d6cf', 0.35), ledgeMat = plaster('#efc6bf');
+
+const shadowy = m => { m.castShadow = true; m.receiveShadow = true; return m; };
+
+/* ---------- room ---------- */
+// back wall with a door and a tall window
+{
+  const s = new THREE.Shape(); s.moveTo(-4.5, -1); s.lineTo(8, -1); s.lineTo(8, 11); s.lineTo(-4.5, 11); s.closePath();
+  const hole = (x0, y0, x1, y1) => { const h = new THREE.Path(); h.moveTo(x0, y0); h.lineTo(x1, y0); h.lineTo(x1, y1); h.lineTo(x0, y1); h.closePath(); s.holes.push(h); };
+  hole(0.45, 2.2, 1.55, 5.3);   // door above the ledge
+  hole(3.3, 4.3, 5.1, 9.4);     // tall window
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: false });
+  const m = shadowy(new THREE.Mesh(g, wallMat)); m.position.z = -4.5; scene.add(m);
 }
-void main(){
-  vec2 uv = vUv;
-  if (u_isLabel < 0.5) { uv = coverUv(u_meshSize, u_imageSize, vUv); uv = (uv - 0.5) / u_innerScale + 0.5; }
-  vec4 c = texture2D(uTexture, uv);
-  if (u_isLabel < 0.5) c.rgb += smoothstep(0., 10., zPos * 0.3) * 0.3;  // light catching ripple crests
-  if (u_isLabel < 0.5) c.rgb += min(vFluid * u_fluidGlow, 0.3);          // stirred areas brighten
-  // dim: desaturate and wash toward the background while another tile has focus
-  float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-  c.rgb = mix(c.rgb, mix(vec3(l), fogColor, 0.55), u_dim);
-  float depth = gl_FragCoord.z / gl_FragCoord.w;
-  c.a *= smoothstep(2300., 1600., depth);
-  c.rgb = mix(c.rgb, fogColor, smoothstep(fogNear, fogFar, depth));
-  c.a *= u_opacity;
-  gl_FragColor = c;
-}`;
-
-const planeGeo = new THREE.PlaneGeometry(1, 1, 12, 12);
-const maxAniso = renderer.capabilities.getMaxAnisotropy();
-const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = maxAniso; return t; };
-const mat = (extra) => new THREE.ShaderMaterial({
-  vertexShader: cardVert, fragmentShader: cardFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { ...shared, uTexture: { value: null }, u_imageSize: { value: new THREE.Vector2(CW, CH) }, u_meshSize: { value: new THREE.Vector2(1, 1) }, u_innerScale: { value: 1 }, u_opacity: { value: 1 }, u_isLabel: { value: 0 }, u_dim: { value: 0 }, u_calm: { value: 0 }, ...extra }
-});
-
-const cards = DATA.map(([name, desc, cat], i) => {
-  const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
-  DRAW[name](cv.getContext('2d'));
-  const lc = document.createElement('canvas'); lc.width = 1640; lc.height = 148;
-  const group = new THREE.Group();
-  const img = new THREE.Mesh(planeGeo, mat({})); img.material.uniforms.uTexture.value = tex(cv);
-  const lab = new THREE.Mesh(planeGeo, mat({ u_isLabel: { value: 1 } })); lab.material.uniforms.uTexture.value = tex(lc);
-  img.renderOrder = 2 + i * 2; lab.renderOrder = 3 + i * 2; img.frustumCulled = lab.frustumCulled = false;
-  group.add(img, lab); scene.add(group);
-  return { name, desc, cat, group, img, lab, lc, cv, x: 0, y: -4000, tx: 0, ty: 0, op: 0, show: true, scale: 1, dim: 0, calm: 0 };
-});
-
-function drawLabel(c) {
-  const x = c.lc.getContext('2d'); x.clearRect(0, 0, 1640, 148);
-  x.fillStyle = theme.inkCss; x.textBaseline = 'top';
-  x.font = '600 46px "Inter Tight", sans-serif'; x.fillText(c.name, 0, 8);
-  x.font = '400 46px "Inter Tight", sans-serif'; x.fillText(c.desc, 0, 66);
-  x.font = '400 50px "Inter Tight", sans-serif'; x.textAlign = 'right'; x.fillText('↘', 1636, 62); x.textAlign = 'left';
-  x.globalAlpha = 0.45; x.fillRect(0, 140, 1640, 3); x.globalAlpha = 1;
-  c.lab.material.uniforms.uTexture.value.needsUpdate = true;
+// left wall with two arches, running toward the camera
+{
+  const s = new THREE.Shape(); s.moveTo(-4.5, -1); s.lineTo(7, -1); s.lineTo(7, 8.5); s.lineTo(-4.5, 8.5); s.closePath();
+  const arch = (zc, w, spring) => { const r = w / 2, h = new THREE.Path(); h.moveTo(zc - r, -0.5); h.lineTo(zc - r, spring); h.absarc(zc, spring, r, Math.PI, 0, true); h.lineTo(zc + r, -0.5); h.closePath(); s.holes.push(h); };
+  arch(-1.0, 1.9, 3.3); arch(2.7, 2.3, 3.7);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.55, bevelEnabled: false, curveSegments: 24 });
+  g.rotateY(-Math.PI / 2);
+  const m = shadowy(new THREE.Mesh(g, wallMat)); m.position.x = -3.4; scene.add(m);
+}
+// right wall
+{ const m = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.5, 12, 14), wallMat)); m.position.set(8.2, 5, 1.5); scene.add(m); }
+// raised ledge
+{ const m = shadowy(new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.2, 2.7), ledgeMat)); m.position.set(4.4, 1.1, -2.85); scene.add(m); }
+// stairs climbing to the ledge
+for (let i = 0; i < 7; i++) {
+  const h = (i + 1) * 0.31, zf = -0.35 - i * 0.38, d = -4 - zf;
+  const m = shadowy(new THREE.Mesh(new THREE.BoxGeometry(3.2, h, Math.abs(d)), stepMat));
+  m.position.set(-0.8, h / 2, zf - Math.abs(d) / 2); scene.add(m);
 }
 
-/* background arches, washed out by fog */
-const archCanvas = document.createElement('canvas'); archCanvas.width = 2048; archCanvas.height = 1024;
-const arches = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(archCanvas), transparent: true, depthWrite: false, fog: true }));
-arches.position.z = -650; arches.renderOrder = 0; scene.add(arches);
-function drawArches() {
-  const x = archCanvas.getContext('2d'); x.clearRect(0, 0, 2048, 1024);
-  const dark = theme.bg.r < 0.3;
-  x.filter = 'blur(10px)';
-  [[60, 300], [1680, 300], [330, 240], [1480, 240]].forEach(([ax, w]) => {
-    x.fillStyle = dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.75)'; x.fillRect(ax - 30, 80, w + 60, 944);
-    x.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(120,110,105,.18)';
-    x.beginPath(); x.moveTo(ax, 1024); x.lineTo(ax, 160 + w / 2); x.arc(ax + w / 2, 160 + w / 2, w / 2, Math.PI, 0); x.lineTo(ax + w, 1024); x.fill();
-  });
-  x.filter = 'none'; arches.material.map.needsUpdate = true;
-}
-
-/* floating flakes */
-const FN = 140, fpos = new Float32Array(FN * 3), fseed = new Float32Array(FN);
-for (let i = 0; i < FN; i++) { fpos[i * 3] = (Math.random() - 0.5) * 2600; fpos[i * 3 + 1] = Math.random(); fpos[i * 3 + 2] = -1400 + Math.random() * 1700; fseed[i] = Math.random(); }
-const fgeo = new THREE.BufferGeometry();
-fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3)); fgeo.setAttribute('aSeed', new THREE.BufferAttribute(fseed, 1));
-const flakes = new THREE.Points(fgeo, new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false,
-  uniforms: { u_time: shared.u_time, u_h: { value: 1000 }, u_dpr: { value: DPR }, u_color: { value: new THREE.Color() } },
-  vertexShader: `uniform float u_time; uniform float u_h; uniform float u_dpr; attribute float aSeed; varying float vA; varying float vS;
-    void main(){ vec3 p = position; float range = u_h * 2.4;
-      p.y = mod(p.y * range + u_time * (14. + aSeed * 22.), range) - range * 0.5;
-      p.x += sin(u_time * 0.4 + aSeed * 30.) * 40.;
-      vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-      gl_PointSize = (4. + aSeed * 9.) * u_dpr * (1000. / -mv.z); vA = smoothstep(2600., 900., -mv.z); vS = aSeed; }`,
-  fragmentShader: `uniform vec3 u_color; varying float vA; varying float vS;
-    void main(){ vec2 q = gl_PointCoord - 0.5; q.x *= 1.0 + vS; float d = length(q);
-      gl_FragColor = vec4(u_color, smoothstep(0.5, 0.15, d) * 0.35 * vA); }`
+/* ---------- pearl ---------- */
+const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.62, 64, 48), new THREE.MeshPhysicalMaterial({
+  color: '#fbf6f6', roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08,
+  iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 820], envMapIntensity: 1.25, sheen: 0.4, sheenColor: new THREE.Color('#ffd9f0')
 }));
-flakes.renderOrder = 100; flakes.frustumCulled = false; scene.add(flakes);
+pearl.position.set(2.15, 2.2 + 0.62, -2.05); pearl.castShadow = true; scene.add(pearl);
 
-/* ---------- fluid simulation: "stable fluids" on a 128×128 grid, all on the GPU ----------
-   each frame: advect velocity → add mouse splat → divergence → pressure (Jacobi) → subtract pressure gradient */
+/* ---------- rocks ---------- */
+function rockGeo(seed) {
+  const g = new THREE.SphereGeometry(1, 72, 48), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = 1 + 0.16 * Math.sin(2.1 * v.x + seed) * Math.sin(1.7 * v.y + seed * 2) * Math.sin(2.3 * v.z + 0.5)
+      + 0.06 * Math.sin(5 * v.x + seed) * Math.sin(4.5 * v.z + 1) * Math.sin(3 * v.y) + 0.015 * Math.sin(11 * v.x + 7 * v.z + seed);
+    v.multiplyScalar(n); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); return g;
+}
+const rockMat = new THREE.MeshStandardMaterial({ color: '#d5bfb1', roughness: 1, bumpMap: plasterTex, bumpScale: 2.2, envMapIntensity: 0.3 });
+[[2.9, 0.12, 0.7, 1.25, 0.85, 1.0, 1], [6.6, 0.05, 4.2, 1.9, 1.05, 1.6, 4], [-2.9, 0.0, 3.8, 0.6, 0.35, 0.55, 7]].forEach(([x, y, z, sx, sy, sz, s]) => {
+  const m = shadowy(new THREE.Mesh(rockGeo(s), rockMat)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = s; scene.add(m);
+});
+
+/* ---------- outside: meadow + sky ---------- */
+const hillH = (x, z) => { const d = -x - 6.5; return d <= 0 ? -0.3 : Math.min(d * 0.45, 3.2) + Math.sin(z * 0.35 + 1) * 0.45 * Math.min(d / 4, 1) + Math.sin(z * 0.9) * 0.12; };
+{
+  const g = new THREE.PlaneGeometry(40, 60, 90, 120); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) - 26, z = p.getZ(i) - 4; p.setY(i, hillH(x, z)); }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#b98fc4', roughness: 1, envMapIntensity: 0.4 }));
+  m.position.set(-26, 0, -4); m.receiveShadow = true; scene.add(m);
+}
+const grassU = { uTime: { value: 0 }, fogColor: { value: FOG }, fogNear: { value: 22 }, fogFar: { value: 75 } };
+{
+  const blade = new THREE.BufferGeometry();
+  blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.03, 0, 0, 0.03, 0, 0, -0.02, 0.22, 0, 0.02, 0.22, 0, 0, 0.5, 0], 3));
+  blade.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 0.45, 1, 0.45, 0.5, 1], 2));
+  blade.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]);
+  const N = 9000, mesh = new THREE.InstancedMesh(blade, new THREE.ShaderMaterial({
+    uniforms: grassU, side: THREE.DoubleSide,
+    vertexShader: `uniform float uTime; varying vec2 vUv; varying float vDepth; varying float vTint;
+      void main(){ vUv = uv; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        float sway = sin(uTime * 1.4 + wp.x * 0.7 + wp.z * 0.45) * 0.09 + sin(uTime * 2.3 + wp.z * 1.3) * 0.03;
+        wp.x += sway * uv.y * uv.y; wp.z += sway * 0.5 * uv.y * uv.y;
+        vTint = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+        vec4 mv = viewMatrix * wp; vDepth = -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying vec2 vUv; varying float vDepth; varying float vTint;
+      void main(){ vec3 base = mix(vec3(0.42, 0.25, 0.55), vec3(0.62, 0.45, 0.74), vTint);
+        vec3 c = mix(base * 0.7, vec3(0.97, 0.82, 0.95), pow(vUv.y, 1.6));
+        c = mix(c, fogColor, smoothstep(fogNear, fogFar, vDepth)); gl_FragColor = vec4(c, 1.0); }`
+  }), N);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    const x = -7.2 - Math.random() * 18, z = -16 + Math.random() * 34;
+    d.position.set(x, hillH(x, z) - 0.02, z); d.rotation.set(0, Math.random() * Math.PI, (Math.random() - 0.5) * 0.3);
+    const s = 0.7 + Math.random() * 0.8; d.scale.set(s, s * (0.8 + Math.random() * 0.6), s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+  }
+  mesh.frustumCulled = false; scene.add(mesh);
+}
+const skyU = { uTime: { value: 0 }, top: { value: new THREE.Color('#7f9fe6') }, mid: { value: new THREE.Color('#b9c3f0') }, horizon: { value: new THREE.Color('#ecd0e2') } };
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform float uTime; varying vec3 vDir;
+    float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a * n2(p); p *= 2.03; a *= .5; } return v; }
+    void main(){ vec3 d = normalize(vDir); float h = d.y;
+      vec3 c = mix(horizon, mid, smoothstep(0.0, 0.22, h)); c = mix(c, top, smoothstep(0.22, 0.75, h));
+      vec2 p = d.xz / (d.y + 0.22) * 1.3 + vec2(uTime * 0.008, 0.);
+      float cl = smoothstep(0.48, 0.82, fbm(p)) * smoothstep(0.0, 0.2, h);
+      c = mix(c, vec3(1.0, 0.95, 0.97), cl * 0.65); gl_FragColor = vec4(c, 1.0); }`
+})));
+
+/* ---------- light: sun through the window ---------- */
+scene.add(new THREE.HemisphereLight('#ffe9ee', '#c9a9c8', 0.85));
+const sun = new THREE.DirectionalLight('#fff0e2', P.sun);
+sun.position.set(-10, 12.5, 7); sun.target.position.set(2, 0, -3);   // low sun over the arch wall: diagonal shadows, light through the arches
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
+scene.add(sun, sun.target);
+
+/* ---------- dust ---------- */
+const DN = 260, dp = new Float32Array(DN * 3), ds = new Float32Array(DN);
+for (let i = 0; i < DN; i++) { dp.set([-4 + Math.random() * 12, 0.3 + Math.random() * 7, -4 + Math.random() * 11], i * 3); ds[i] = Math.random(); }
+const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('aSeed', new THREE.BufferAttribute(ds, 1));
+const dust = new THREE.Points(dg, new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { uTime: grassU.uTime, uDpr: { value: DPR }, uH: { value: 900 } },
+  vertexShader: `uniform float uTime; uniform float uDpr; uniform float uH; attribute float aSeed; varying float vA;
+    void main(){ vec3 p = position; p.y += sin(uTime * 0.2 + aSeed * 40.) * 0.5 + uTime * 0.03 * (aSeed - 0.4);
+      p.y = mod(p.y, 7.5) + 0.2; p.x += sin(uTime * 0.15 + aSeed * 20.) * 0.6;
+      vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
+      gl_PointSize = (1.5 + aSeed * 3.5) * uDpr * (uH / 900.) * (9. / -mv.z); vA = 0.25 + aSeed * 0.5; }`,
+  fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(1., .98, .97, smoothstep(.5, .1, d) * vA); }`
+}));
+dust.frustumCulled = false; scene.add(dust);
+
+/* ---------- fluid simulation (stirred by the cursor) ---------- */
 const FR = 128;
-const fluidOK = renderer.capabilities.isWebGL2;
 const mkRT = () => new THREE.WebGLRenderTarget(FR, FR, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
 const vel = [mkRT(), mkRT()], prs = [mkRT(), mkRT()], divRT = mkRT();
 const swap = a => { const t = a[0]; a[0] = a[1]; a[1] = t; };
 const fsScene = new THREE.Scene(), fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); fsQuad.frustumCulled = false; fsScene.add(fsQuad);
-const texel = { value: new THREE.Vector2(1 / FR, 1 / FR) };
-const fmat = (frag, u) => new THREE.ShaderMaterial({
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-  fragmentShader: `precision highp float; varying vec2 vUv; uniform vec2 texel;
-    #define S(t, o) texture2D(t, vUv + o)
-    ${frag}`,
-  uniforms: { texel, ...u }, depthTest: false, depthWrite: false
-});
+const fsCam = new THREE.Camera(), texel = { value: new THREE.Vector2(1 / FR, 1 / FR) };
+const fsVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+const fmat = (frag, u) => new THREE.ShaderMaterial({ vertexShader: fsVert, fragmentShader: `precision highp float; varying vec2 vUv; uniform vec2 texel;\n#define S(t, o) texture2D(t, vUv + o)\n${frag}`, uniforms: { texel, ...u }, depthTest: false, depthWrite: false });
 const advect = fmat(`uniform sampler2D uVel; uniform float dt; uniform float diss;
-  void main(){ vec2 v = texture2D(uVel, vUv).xy; gl_FragColor = vec4(texture2D(uVel, vUv - v * dt).xy * diss, 0., 1.); }`,
-  { uVel: { value: null }, dt: { value: 0 }, diss: { value: 0.975 } });
+  void main(){ vec2 v = texture2D(uVel, vUv).xy; gl_FragColor = vec4(texture2D(uVel, vUv - v * dt).xy * diss, 0., 1.); }`, { uVel: { value: null }, dt: { value: 0 }, diss: { value: 0.975 } });
 const splat = fmat(`uniform sampler2D uVel; uniform vec2 point; uniform vec2 force; uniform float radius; uniform float aspect;
-  void main(){ vec2 d = vUv - point; d.x *= aspect; float g = exp(-dot(d, d) / radius);
-    gl_FragColor = vec4(texture2D(uVel, vUv).xy + force * g, 0., 1.); }`,
-  { uVel: { value: null }, point: { value: new THREE.Vector2() }, force: { value: new THREE.Vector2() }, radius: { value: 0.0025 }, aspect: { value: 1 } });
+  void main(){ vec2 d = vUv - point; d.x *= aspect; gl_FragColor = vec4(texture2D(uVel, vUv).xy + force * exp(-dot(d, d) / radius), 0., 1.); }`,
+  { uVel: { value: null }, point: { value: new THREE.Vector2() }, force: { value: new THREE.Vector2() }, radius: { value: 0.0022 }, aspect: { value: 1 } });
 const divergence = fmat(`uniform sampler2D uVel;
   void main(){ float L = S(uVel, vec2(-texel.x, 0.)).x, R = S(uVel, vec2(texel.x, 0.)).x, B = S(uVel, vec2(0., -texel.y)).y, T = S(uVel, vec2(0., texel.y)).y;
     gl_FragColor = vec4(0.5 * (R - L + T - B), 0., 0., 1.); }`, { uVel: { value: null } });
@@ -359,254 +329,249 @@ const pressure = fmat(`uniform sampler2D uP; uniform sampler2D uDiv;
 const gradient = fmat(`uniform sampler2D uP; uniform sampler2D uVel;
   void main(){ float L = S(uP, vec2(-texel.x, 0.)).x, R = S(uP, vec2(texel.x, 0.)).x, B = S(uP, vec2(0., -texel.y)).x, T = S(uP, vec2(0., texel.y)).x;
     gl_FragColor = vec4(texture2D(uVel, vUv).xy - 0.5 * vec2(R - L, T - B), 0., 1.); }`, { uP: { value: null }, uVel: { value: null } });
-const fsCam = new THREE.Camera();
 const runPass = (m, target) => { fsQuad.material = m; renderer.setRenderTarget(target); renderer.render(fsScene, fsCam); };
-const fp = new THREE.Vector2(-1, -1), fpLast = new THREE.Vector2(-1, -1); let fpMoved = false;
-[vel[0], vel[1], prs[0], prs[1], divRT].forEach(r => { renderer.setRenderTarget(r); renderer.setClearColor(0x000000, 0); renderer.clear(); });
+[vel[0], vel[1], prs[0], prs[1], divRT].forEach(r => { renderer.setRenderTarget(r); renderer.setClearColor(0, 0); renderer.clear(); });
 renderer.setRenderTarget(null);
+const fp = new THREE.Vector2(-1, -1), fpLast = new THREE.Vector2(-1, -1); let fpMoved = false;
 function stepFluid(dt) {
-  advect.uniforms.uVel.value = vel[0].texture; advect.uniforms.dt.value = dt; advect.uniforms.diss.value = P.dissipation;
-  runPass(advect, vel[1]); swap(vel);
+  advect.uniforms.uVel.value = vel[0].texture; advect.uniforms.dt.value = dt; runPass(advect, vel[1]); swap(vel);
   if (fpMoved && fpLast.x >= 0 && dt > 0) {
-    const su = splat.uniforms;
-    su.uVel.value = vel[0].texture; su.point.value.copy(fp); su.aspect.value = W / H; su.radius.value = P.brush;
+    const su = splat.uniforms; su.uVel.value = vel[0].texture; su.point.value.copy(fp); su.aspect.value = W / H;
     su.force.value.set((fp.x - fpLast.x) / dt, (fp.y - fpLast.y) / dt);
-    const fl = su.force.value.length(); if (fl > 2.5) su.force.value.multiplyScalar(2.5 / fl);   // cap very fast flicks
-    su.force.value.multiplyScalar(P.force);
+    const fl = su.force.value.length(); if (fl > 2.5) su.force.value.multiplyScalar(2.5 / fl);
     runPass(splat, vel[1]); swap(vel);
   }
   fpLast.copy(fp); fpMoved = false;
   divergence.uniforms.uVel.value = vel[0].texture; runPass(divergence, divRT);
   pressure.uniforms.uDiv.value = divRT.texture;
-  for (let i = 0; i < P.iterations; i++) { pressure.uniforms.uP.value = prs[0].texture; runPass(pressure, prs[1]); swap(prs); }
+  for (let i = 0; i < 10; i++) { pressure.uniforms.uP.value = prs[0].texture; runPass(pressure, prs[1]); swap(prs); }
   gradient.uniforms.uP.value = prs[0].texture; gradient.uniforms.uVel.value = vel[0].texture; runPass(gradient, vel[1]); swap(vel);
 }
 
-/* ---------- lens pass: barrel distortion + chromatic aberration + vignette + grain ---------- */
+/* ---------- water: planar reflection + rippling distortion + cursor fluid ---------- */
+const water = new Reflector(new THREE.PlaneGeometry(90, 90), {
+  textureWidth: 1024, textureHeight: 1024, clipBias: 0.003, color: new THREE.Color('#b3a6d2'),
+  shader: {
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTime: { value: 0 }, uFluid: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
+      uReflect: { value: 0.62 }, uRipple: { value: 1 }, uFluidRipple: { value: 1 }, fogColor: { value: FOG }, fogNear: { value: 22 }, fogFar: { value: 75 } },
+    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUvP; varying vec3 vW;
+      void main(){ vUvP = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 color; uniform sampler2D tDiffuse; uniform sampler2D uFluid; uniform float uTime; uniform vec2 uRes;
+      uniform float uReflect; uniform float uRipple; uniform float uFluidRipple; uniform vec3 fogColor; uniform float fogNear; uniform float fogFar;
+      varying vec4 vUvP; varying vec3 vW;
+      void main(){
+        vec2 sp = gl_FragCoord.xy / uRes;
+        vec2 fv = texture2D(uFluid, sp).xy;
+        vec2 w = vW.xz;
+        // long horizontal swells, stretched toward the viewer like real reflections
+        vec2 dist = vec2(
+          sin(w.y * 3.1 - uTime * 1.2 + sin(w.x * 1.3) * 1.5) * 0.6 + sin(w.y * 7.3 + w.x * 0.8 - uTime * 1.9) * 0.25,
+          sin(w.y * 2.2 + uTime * 0.8 + w.x * 0.4) * 0.35) * 0.012 * uRipple;
+        dist += fv * 0.045 * uFluidRipple;
+        vec4 uvp = vUvP; uvp.xy += dist * uvp.w;
+        vec3 refl = texture2DProj(tDiffuse, uvp).rgb;
+        // fresnel: looking down near the camera shows more water colour, grazing angles show more reflection
+        vec3 V = normalize(cameraPosition - vW);
+        float fres = mix(0.55, 1.0, pow(1.0 - clamp(V.y, 0., 1.), 3.0));
+        vec3 c = mix(color, refl, uReflect * fres);
+        c += (length(fv) * 0.12 + max(dist.x, 0.) * 2.0) * uFluidRipple * vec3(1., .97, 1.);
+        float depth = gl_FragCoord.z / gl_FragCoord.w;
+        c = mix(c, fogColor, smoothstep(fogNear, fogFar, depth));
+        gl_FragColor = vec4(c, 1.0);
+      }`
+  }
+});
+water.rotation.x = -Math.PI / 2; water.position.y = 0.02; scene.add(water);
+
+/* ---------- headline, drawn on a canvas and composited inside the WebGL frame ---------- */
+const textCanvas = document.createElement('canvas');
+const textTex = new THREE.CanvasTexture(textCanvas); textTex.colorSpace = THREE.SRGBColorSpace;
+const textMat = new THREE.ShaderMaterial({
+  transparent: true, depthTest: false, depthWrite: false,
+  uniforms: { uTex: { value: textTex }, uFluid: { value: null }, uOpacity: { value: 0 }, uRise: { value: 0.03 } },
+  vertexShader: fsVert,
+  fragmentShader: `uniform sampler2D uTex; uniform sampler2D uFluid; uniform float uOpacity; uniform float uRise; varying vec2 vUv;
+    void main(){ vec2 fv = texture2D(uFluid, vUv).xy; vec4 c = texture2D(uTex, vUv - fv * 0.006 + vec2(0., uRise)); c.a *= uOpacity; gl_FragColor = c; }`
+});
+const textScene = new THREE.Scene(); const textQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), textMat); textQuad.frustumCulled = false; textScene.add(textQuad);
+let L = 120;
+function drawText() {
+  const w = Math.round(W * DPR), h = Math.round(H * DPR); textCanvas.width = w; textCanvas.height = h;
+  const x = textCanvas.getContext('2d'); x.clearRect(0, 0, w, h);
+  L = Math.max(46, Math.min(W * (W < 700 ? 0.15 : 0.072), 150));
+  const l = L * DPR, cy = h * 0.43;
+  x.fillStyle = '#2a2425'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.font = `400 ${l * 0.17}px "Inter Tight", sans-serif`; x.letterSpacing = `${-0.01 * l}px`;
+  x.fillText('A BRAND, DIGITAL & MOTION STUDIO', w / 2, cy - l * 1.0);
+  x.font = `italic 400 ${l * 1.1}px "Instrument Serif", serif`; x.letterSpacing = `${-0.02 * l}px`;
+  x.fillText('Building the', w / 2, cy - l * 0.1);
+  x.font = `500 ${l * 1.0}px "Inter Tight", sans-serif`; x.letterSpacing = `${-0.055 * l}px`;
+  x.fillText('improbable', w / 2, cy + l * 0.78);
+  textTex.needsUpdate = true;
+  $('#cta').style.top = `${H * 0.43 + L * 1.2}px`;
+}
+
+/* ---------- lens pass + tone mapping ---------- */
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: rt.texture }, u_time: { value: 0 }, u_maxDistort: { value: 0.4 }, u_bendAmount: { value: -0.15 }, u_vignetteStrength: { value: 0.05 }, u_grain: { value: 0.07 }, u_fluid: { value: null }, u_smear: { value: 0.004 }, u_showFluid: { value: 0 },
-    u_focusRect: { value: new THREE.Vector4(0, 0, 0, 0) }, u_focus: { value: 0 }, u_focusClean: { value: 1 }, u_focusGrain: { value: 0.8 } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  uniforms: { tDiffuse: { value: rt.texture }, u_time: { value: 0 }, u_maxDistort: { value: 0.4 }, u_bendAmount: { value: -0.15 }, u_vignetteStrength: { value: 0.06 },
+    u_grain: { value: 0.06 }, u_exposure: { value: 1.05 }, u_fluid: { value: null }, u_smear: { value: 0.003 }, u_fade: { value: 0 }, u_fadeColor: { value: new THREE.Color('#ecd9d5') } },
+  vertexShader: fsVert,
   fragmentShader: `precision highp float;
     uniform sampler2D tDiffuse; uniform float u_time; uniform float u_maxDistort; uniform float u_bendAmount; uniform float u_vignetteStrength; uniform float u_grain;
-    uniform sampler2D u_fluid; uniform float u_smear; uniform float u_showFluid;
-    uniform vec4 u_focusRect; uniform float u_focus; uniform float u_focusClean; uniform float u_focusGrain;
-    varying vec2 vUv;
-    // 1 inside the hovered tile's screen rectangle, 0 outside, with a soft edge
-    float inRect(vec2 p, vec4 r, float s){ vec2 a = smoothstep(r.xy - s, r.xy + s, p); vec2 b = 1. - smoothstep(r.zw - s, r.zw + s, p); return a.x * a.y * b.x * b.y; }
-    const int iterations = 5;
-    vec2 barrelDistortion(vec2 coord, float amt){ vec2 cc = coord - 0.5; float dist = dot(cc, cc); return coord + cc * dist * amt; }
-    float sat(float t){ return clamp(t, 0.0, 1.0); }
-    float linterp(float t){ return sat(1.0 - abs(2.0 * t - 1.0)); }
-    float remap(float t, float a, float b){ return sat((t - a) / (b - a)); }
-    vec4 spectrum_offset(float t){ float lo = step(t, 0.5); float hi = 1.0 - lo; float w = linterp(remap(t, 1.0/6.0, 5.0/6.0));
-      vec4 ret = vec4(lo, 1.0, hi, 1.) * vec4(1.0 - w, w, 1.0 - w, 1.); return pow(ret, vec4(1.0/2.2)); }
+    uniform float u_exposure; uniform sampler2D u_fluid; uniform float u_smear; uniform float u_fade; uniform vec3 u_fadeColor; varying vec2 vUv;
+    vec2 barrel(vec2 c, float a){ vec2 cc = c - 0.5; return c + cc * dot(cc, cc) * a; }
+    float sat(float t){ return clamp(t, 0., 1.); }
+    vec4 spectrum(float t){ float lo = step(t, .5), hi = 1. - lo, w = sat(1. - abs(2. * sat((t - 1./6.) / (4./6.)) - 1.));
+      return pow(vec4(lo, 1., hi, 1.) * vec4(1. - w, w, 1. - w, 1.), vec4(1. / 2.2)); }
     float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0., 1.); }
+    vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - 0.055, step(0.0031308, c)); }
     void main(){
-      float m = inRect(vUv, u_focusRect, 0.012) * u_focus;   // focus mask
-      float clean = 1. - m * u_focusClean;
-      float f = hash12(gl_FragCoord.xy + u_time);
-      vec4 noise = vec4(vec3(f), 0.05) * u_grain * (1. - m * u_focusGrain);
-      vec2 fv = texture2D(u_fluid, vUv).xy;
-      vec2 base = vUv - fv * u_smear * clean;              // liquid smear of the whole frame
-      vec4 sumcol = vec4(0.0), sumw = vec4(0.0);
-      for (int i = 0; i < iterations; i++) {
-        float t = float(i) / float(iterations);
-        vec4 w = spectrum_offset(t); sumw += w;
-        sumcol += w * texture2D(tDiffuse, barrelDistortion(base, u_bendAmount * u_maxDistort * t * clean));
-      }
-      vec2 uv2 = vUv * (1.0 - vUv.yx);
-      float vig = pow(uv2.x * uv2.y * 20.0, u_vignetteStrength);
-      gl_FragColor = mix(vec4(vec3(0.), 1.), sumcol / sumw, vig) + noise;
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.5 + fv * 0.35, 0.6), u_showFluid * clamp(length(fv) * 1.5, 0., 0.85));  // debug view
+      vec2 fv = texture2D(u_fluid, vUv).xy; vec2 base = vUv - fv * u_smear;
+      vec4 sum = vec4(0.), sw = vec4(0.);
+      for (int i = 0; i < 5; i++){ float t = float(i) / 5.; vec4 w = spectrum(t); sw += w; sum += w * texture2D(tDiffuse, barrel(base, u_bendAmount * u_maxDistort * t)); }
+      vec3 col = toSRGB(aces((sum / sw).rgb * u_exposure));
+      vec2 uv2 = vUv * (1. - vUv.yx); float vig = pow(uv2.x * uv2.y * 20., u_vignetteStrength);
+      col *= vig;
+      col += (hash12(gl_FragCoord.xy + u_time * 61.) - 0.5) * u_grain;
+      col = mix(col, u_fadeColor, u_fade);
+      gl_FragColor = vec4(col, 1.);
     }`
 }));
-const postScene = new THREE.Scene(); postScene.add(post);
-const postCam = new THREE.Camera();
+const postScene = new THREE.Scene(); post.frustumCulled = false; postScene.add(post);
 
-/* ---------- theme ---------- */
-function readTheme() {
-  const cs = getComputedStyle(document.body);
-  theme.bg.setStyle(cs.backgroundColor); theme.ink.setStyle(cs.color); theme.inkCss = cs.color;
-  renderer.setClearColor(theme.bg, 1);
-  scene.fog.color.copy(theme.bg); shared.fogColor.value.copy(theme.bg);
-  flakes.material.uniforms.u_color.value.copy(theme.ink);
-  cards.forEach(drawLabel); drawArches();
+/* ---------- camera ---------- */
+const T0 = new THREE.Vector3(0.7, 2.75, -2.6), C0 = new THREE.Vector3(1.3, 2.2, 10.8);
+const mouse = new THREE.Vector2(), sm = new THREE.Vector2(), sm2 = new THREE.Vector2();
+let dollyT = 0, dolly = -0.9, entered = false, leaving = false;
+const tmp = new THREE.Vector3(), off = new THREE.Vector3(), eul = new THREE.Euler(), q = new THREE.Quaternion();
+function placeCamera(t) {
+  const d = Math.max(-1.2, dolly);
+  const dir = tmp.subVectors(T0, C0).normalize();
+  camera.position.copy(C0).addScaledVector(dir, d * 3.2);
+  off.subVectors(camera.position, T0);
+  const dr = P.drift * 0.012;
+  eul.set(
+    sm.y * 0.035 * P.tilt + dr * (Math.sin(t * 0.55) * 0.6 + Math.sin(t * 0.23 + 1) * 0.4),
+    -sm.x * 0.06 * P.tilt + dr * (Math.sin(t * 0.41 + 2) * 0.6 + Math.sin(t * 0.17) * 0.4), 0);
+  off.applyQuaternion(q.setFromEuler(eul));
+  camera.position.copy(T0).add(off);
+  camera.lookAt(T0);
+  camera.rotateZ(-0.03 * (sm.x - sm2.x) * P.tilt + dr * 0.4 * Math.sin(t * 0.3));
 }
-new MutationObserver(readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readTheme);
 
-/* ---------- filters + layout ---------- */
-const CATS = [['all', 'All'], ['branding', 'Branding'], ['digital', 'Digital'], ['motion', 'Motion'], ['experiment', 'Experiment']];
-let filter = 'all';
-const pills = document.getElementById('pills');
-pills.innerHTML = CATS.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === 'all'}">${l}<sup>${k === 'all' ? cards.length : cards.filter(c => c.cat === k).length}</sup></button>`).join('');
-pills.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  filter = b.dataset.k; pills.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  target = 0; layout(false);
-});
-
-let target = 0, smooth = 0, maxScroll = 0, dims = { cw: 1, ih: 1, lh: 1 };
-function layout(snap) {
-  const cols = W < 720 ? 1 : 2;
-  const gridW = cols === 1 ? Math.min(W - 32, 620) : Math.min(W * 0.78, 1500);
-  const gap = cols === 1 ? 0 : Math.max(24, W * 0.025);
-  const cw = (gridW - gap * (cols - 1)) / cols, ih = cw * CH / CW, lh = cw * 74 / 820;
-  const rowH = ih + 10 + lh + (cols === 1 ? 36 : 48);
-  const top = pills.getBoundingClientRect().bottom + 44, startY = H / 2 - top;
-  const vis = cards.filter(c => filter === 'all' || c.cat === filter);
-  vis.forEach((c, i) => { const col = i % cols, row = Math.floor(i / cols); c.tx = -gridW / 2 + cw / 2 + col * (cw + gap); c.ty = startY - row * rowH - ih / 2; });
-  cards.forEach(c => { c.show = vis.includes(c); if (!c.show) c.ty = c.y - 120; if (snap) { c.x = c.tx; c.y = c.ty - 300; } });
-  dims = { cw, ih, lh };
-  maxScroll = Math.max(0, Math.ceil(vis.length / cols) * rowH - (H - top) + 80);
-  target = Math.min(target, maxScroll);
-}
+/* ---------- resize ---------- */
 function resize() {
   W = innerWidth; H = innerHeight;
   renderer.setSize(W, H, false);
   rt.setSize(Math.round(W * DPR), Math.round(H * DPR));
-  camera.aspect = W / H;
-  camera.fov = 2 * Math.atan(H / 2 / camZ) * 180 / Math.PI;   // 1 world unit = 1 CSS pixel at z = 0
-  camera.updateProjectionMatrix();
-  arches.scale.set(W * 1.9, H * 1.9, 1); arches.position.y = H * 0.1;
-  flakes.material.uniforms.u_h.value = H;
-  layout(false);
+  camera.aspect = W / H; camera.fov = W / H < 1 ? 62 : W / H < 1.3 ? 50 : 40; camera.updateProjectionMatrix();
+  water.material.uniforms.uRes.value.set(W * DPR, H * DPR);
+  water.getRenderTarget().setSize(Math.round(W * DPR * 0.5), Math.round(H * DPR * 0.5));
+  dust.material.uniforms.uH.value = H;
+  drawText();
 }
 addEventListener('resize', resize);
 
-/* ---------- input ---------- */
-addEventListener('wheel', e => { e.preventDefault(); target = Math.max(0, Math.min(maxScroll, target + e.deltaY * (e.deltaMode === 1 ? 40 : 1))); }, { passive: false });
-let dragY = null;
-addEventListener('pointerdown', e => { if (e.target.closest('.lil-gui,.pills')) return; dragY = e.clientY; dragMoved = 0; });
-let dragMoved = 0;
+/* ---------- custom cursor ---------- */
+const cur = $('#cur'), dot = $('#dot');
+const cPos = { x: W / 2, y: H / 2 }, cTarget = { x: W / 2, y: H / 2 }; let hot = false, down = false, cScale = 1;
 addEventListener('pointermove', e => {
+  cTarget.x = e.clientX; cTarget.y = e.clientY;
   mouse.set(e.clientX / W * 2 - 1, -(e.clientY / H) * 2 + 1);
   fp.set(e.clientX / W, 1 - e.clientY / H); fpMoved = true;
-  if (dragY !== null) { const d = dragY - e.clientY; dragMoved += Math.abs(d); target = Math.max(0, Math.min(maxScroll, target + d * 1.4)); dragY = e.clientY; }
+  if (e.pointerType === 'mouse') { cur.classList.add('show'); dot.classList.add('show'); }
+  const h = !!e.target.closest('[data-hot]'); if (h !== hot) { hot = h; cur.classList.toggle('hot', hot); }
+  cur.classList.toggle('light', !!e.target.closest('.pill,.copy'));
 });
-addEventListener('pointerup', e => {
-  const wasDrag = dragMoved > 6; dragY = null;
-  if (!wasDrag && hovered && !e.target.closest('.lil-gui,.pills')) toast(`${hovered.name}: a case study would open here`);
-});
-addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('input')) return;
-  const step = { ArrowDown: 120, ArrowUp: -120, PageDown: H * 0.8, PageUp: -H * 0.8, ' ': H * 0.8 }[e.key];
-  if (step) { e.preventDefault(); target = Math.max(0, Math.min(maxScroll, target + step)); }
-  if (e.key === 'l' || e.key === 'L') { P.lens = !P.lens; gui.controllersRecursive().forEach(c => c.updateDisplay()); toast(P.lens ? 'Lens pass on' : 'Lens pass off'); }
-});
-const toastEl = document.getElementById('toast'); let toastT;
-function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 1800); }
+document.addEventListener('pointerleave', () => { cur.classList.remove('show'); dot.classList.remove('show'); fpLast.set(-1, -1); });
+addEventListener('pointerdown', () => { down = true; }); addEventListener('pointerup', () => { down = false; });
+function updateCursor(k) {
+  const px = cPos.x, py = cPos.y;
+  cPos.x += (cTarget.x - cPos.x) * k(0.2); cPos.y += (cTarget.y - cPos.y) * k(0.2);
+  const vx = cPos.x - px, vy = cPos.y - py, sp = Math.hypot(vx, vy);
+  cScale += ((hot ? 1.9 : 1) * (down ? 0.75 : 1) - cScale) * k(0.18);
+  const st = P.stretch && !hot ? Math.min(sp / 30, 0.55) : 0;
+  cur.style.transform = `translate(${cPos.x}px,${cPos.y}px) rotate(${Math.atan2(vy, vx)}rad) scale(${cScale * (1 + st)},${cScale * (1 - st * 0.45)})`;
+  dot.style.transform = `translate(${cTarget.x}px,${cTarget.y}px) scale(${hot ? 0 : 1})`;
+}
 
-/* ---------- settings panel ---------- */
-const gui = new GUI({ title: 'Effect layers' });
-const g1 = gui.addFolder('Lens pass');
-g1.add(P, 'lens').name('Enabled (L)'); g1.add(P, 'bendAmount', -0.6, 0.3, 0.01).name('Barrel bend'); g1.add(P, 'maxDistort', 0, 1.5, 0.01).name('Colour split');
-g1.add(P, 'vignette', 0, 0.4, 0.005).name('Vignette'); g1.add(P, 'grain', 0, 0.25, 0.005).name('Film grain');
-const g2 = gui.addFolder('Cards');
-g2.add(P, 'ripple', 0, 40, 0.5).name('Ripple height'); g2.add(P, 'fold', 0, 2500, 10).name('Fold depth');
-g2.add(P, 'foldStart', -400, 600, 10).name('Fold starts at'); g2.add(P, 'foldEnd', 200, 1200, 10).name('Fold ends at'); g2.add(P, 'ease', 0.01, 0.3, 0.005).name('Scroll ease');
-const g3 = gui.addFolder('Camera');
-g3.add(P, 'drift', 0, 4, 0.05).name('Handheld drift'); g3.add(P, 'tilt', 0, 4, 0.05).name('Mouse tilt');
-const g6 = gui.addFolder('Focus on hover');
-g6.add(P, 'focus').name('Enabled'); g6.add(P, 'focusClean', 0, 1, 0.05).name('Remove lens on tile'); g6.add(P, 'focusGrain', 0, 1, 0.05).name('Remove grain on tile');
-g6.add(P, 'dim', 0, 1, 0.05).name('Dim other tiles'); g6.add(P, 'calm').name('Still the hovered tile'); g6.add(P, 'zoom', 1, 1.3, 0.01).name('Image zoom');
-const g5 = gui.addFolder('Fluid (mouse)');
-g5.add(P, 'fluid').name('Enabled'); g5.add(P, 'push', 0, 80, 1).name('Card push (px)'); g5.add(P, 'glow', 0, 0.4, 0.01).name('Card glow');
-g5.add(P, 'smear', 0, 0.03, 0.0005).name('Frame smear'); g5.add(P, 'force', 0.1, 4, 0.05).name('Stir force'); g5.add(P, 'brush', 0.0005, 0.02, 0.0005).name('Brush size');
-g5.add(P, 'dissipation', 0.9, 0.995, 0.001).name('Persistence'); g5.add(P, 'iterations', 1, 40, 1).name('Pressure steps'); g5.add(P, 'showFluid').name('Show velocity field');
-const g4 = gui.addFolder('Scene');
-g4.add(P, 'fog').name('Depth fog'); g4.add(P, 'flakes').name('Floating flakes'); g4.add(P, 'arches').name('Background arches');
-gui.add({ reset: () => gui.reset() }, 'reset').name('Reset all');
-gui.close();
+/* ---------- interactions ---------- */
+addEventListener('wheel', e => { if (!entered) return; dollyT = Math.max(0, Math.min(1, dollyT + e.deltaY * 0.0011)); }, { passive: true });
+let ty = null;
+addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchmove', e => { if (ty == null || !entered) return; dollyT = Math.max(0, Math.min(1, dollyT + (ty - e.touches[0].clientY) * 0.003)); ty = e.touches[0].clientY; }, { passive: true });
+const menu = $('#menu'), menuBtn = $('#menuBtn');
+menuBtn.addEventListener('click', () => { const o = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); menuBtn.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', false); }
+  if ((e.key === 'l' || e.key === 'L') && !e.target.closest('input')) toggleFx();
+});
+function toggleFx() { P.lens = !P.lens; document.body.classList.toggle('fx-off', !P.lens); gui.controllersRecursive().forEach(c => c.updateDisplay()); }
+$('#fxBtn').addEventListener('click', toggleFx);
+// leaving for the work page: push the camera into the room and fade before navigating
+document.querySelectorAll('a[href="work.html"]').forEach(a => a.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || leaving) return; e.preventDefault(); leaving = true; dollyT = 1.6;
+  setTimeout(() => { location.href = 'work.html'; }, 900);
+}));
+
+/* ---------- settings ---------- */
+const gui = new GUI({ title: 'Effect settings' });
+const a = gui.addFolder('Lens'); a.add(P, 'lens').name('Enabled (L)'); a.add(P, 'bendAmount', -0.6, 0.3, 0.01).name('Barrel bend'); a.add(P, 'maxDistort', 0, 1.5, 0.01).name('Colour split');
+a.add(P, 'vignette', 0, 0.4, 0.005).name('Vignette'); a.add(P, 'grain', 0, 0.2, 0.005).name('Film grain'); a.add(P, 'exposure', 0.6, 1.6, 0.01).name('Exposure');
+const b = gui.addFolder('Water'); b.add(P, 'reflect', 0, 1, 0.01).name('Reflection'); b.add(P, 'ripple', 0, 3, 0.05).name('Swell'); b.add(P, 'fluidRipple', 0, 3, 0.05).name('Cursor ripples'); b.add(P, 'smear', 0, 0.02, 0.0005).name('Frame smear');
+const c = gui.addFolder('Light & camera'); c.add(P, 'sun', 0, 5, 0.05).name('Sunlight'); c.add(P, 'tilt', 0, 3, 0.05).name('Mouse tilt'); c.add(P, 'drift', 0, 3, 0.05).name('Handheld drift');
+const d = gui.addFolder('Cursor'); d.add(P, 'stretch').name('Stretch with speed');
+gui.close(); gui.domElement.style.display = 'none';
+$('#guiBtn').addEventListener('click', () => { const s = gui.domElement.style.display === 'none'; gui.domElement.style.display = s ? '' : 'none'; if (s) gui.open(); });
 
 /* ---------- loop ---------- */
-const mouse = new THREE.Vector2(), sm = new THREE.Vector2(), sm2 = new THREE.Vector2();
-const ray = new THREE.Raycaster(); let hovered = null;
-const euler = new THREE.Euler(); const clock = new THREE.Clock();
-const tmpV = new THREE.Vector3(), focusRect = new THREE.Vector4(), focusTarget = new THREE.Vector4(); let focusAmt = 0;
+const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const k = n => 1 - Math.pow(1 - n, dt * 60);
-  shared.u_time.value = t;
-  shared.u_ripple.value = P.ripple; shared.u_fold.value = P.fold;
-  shared.u_bendPoint.value.set(P.foldStart * H / 1100, P.foldEnd * H / 1100);
-  shared.fogNear.value = P.fog ? 1100 : 1e5; shared.fogFar.value = P.fog ? 2400 : 2e5;
-  scene.fog.near = shared.fogNear.value; scene.fog.far = shared.fogFar.value;
-  flakes.visible = P.flakes; arches.visible = P.arches;
+  sm.lerp(mouse, k(0.05)); sm2.lerp(mouse, k(0.018));
+  dolly += ((entered ? dollyT : -0.9) - dolly) * k(leaving ? 0.06 : 0.028);
+  placeCamera(t);
+  updateCursor(k);
 
-  smooth += (target - smooth) * k(P.ease);
-
-  const fluidOn = fluidOK && P.fluid;
-  if (fluidOn) stepFluid(dt);
-  shared.u_fluidTex.value = vel[0].texture;
-  shared.u_fluidPush.value = fluidOn ? P.push : 0; shared.u_fluidGlow.value = fluidOn ? P.glow : 0;
-
-  /* camera: handheld drift + mouse tilt, orbiting a point on the card plane */
-  sm.lerp(mouse, k(0.06)); sm2.lerp(mouse, k(0.02));
-  const d = P.drift * 0.0132;
-  euler.set(
-    d * (Math.sin(t * 0.59 * 1.7) * 0.6 + Math.sin(t * 0.59 * 0.6 + 1.3) * 0.4) + sm.y * 0.035 * P.tilt,
-    d * (Math.sin(t * 0.59 * 1.1 + 2.1) * 0.6 + Math.sin(t * 0.59 * 0.4) * 0.4) - sm.x * 0.05 * P.tilt,
-    d * 0.5 * Math.sin(t * 0.21 * 2.0) - 0.05 * (sm.x - sm2.x) * P.tilt
-  );
-  camera.quaternion.setFromEuler(euler); camera.position.set(0, 0, 0); camera.translateZ(camZ);
-
-  /* hover */
-  ray.setFromCamera(mouse, camera);
-  const hit = ray.intersectObjects(cards.filter(c => c.show && c.op > 0.5).map(c => c.img))[0];
-  hovered = hit ? cards.find(c => c.img === hit.object) : null;
-  document.body.style.cursor = hovered ? 'pointer' : (dragY !== null ? 'grabbing' : '');
-
-  cards.forEach(c => {
-    c.x += (c.tx - c.x) * k(0.08); c.y += (c.ty - c.y) * k(0.08);
-    c.op += ((c.show ? 1 : 0) - c.op) * k(0.08);
-    c.scale += ((c === hovered ? P.zoom : 1) - c.scale) * k(0.15);
-    c.dim += ((P.focus && hovered && c !== hovered ? P.dim : 0) - c.dim) * k(0.1);
-    c.calm += ((P.focus && P.calm && c === hovered ? 1 : 0) - c.calm) * k(0.1);
-    c.img.material.uniforms.u_dim.value = c.lab.material.uniforms.u_dim.value = c.dim;
-    c.img.material.uniforms.u_calm.value = c.lab.material.uniforms.u_calm.value = c.calm;
-    c.group.visible = c.op > 0.01;
-    c.group.position.set(c.x, c.y + smooth, 0);
-    c.img.scale.set(dims.cw, dims.ih, 1);
-    c.lab.scale.set(dims.cw, dims.lh, 1); c.lab.position.y = -dims.ih / 2 - 10 - dims.lh / 2;
-    const u = c.img.material.uniforms; u.u_meshSize.value.set(dims.cw, dims.ih); u.u_innerScale.value = c.scale; u.u_opacity.value = c.op;
-    c.lab.material.uniforms.u_opacity.value = c.op;
-  });
-
-  /* focus: project the hovered tile (image + label) to screen space for the lens-pass mask */
-  const pu = post.material.uniforms;
-  focusAmt += ((P.focus && hovered ? 1 : 0) - focusAmt) * k(0.12);
-  if (hovered) {
-    camera.updateMatrixWorld(); hovered.group.updateMatrixWorld(true);
-    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
-    for (const m of [hovered.img, hovered.lab]) for (const [cx, cy] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
-      tmpV.set(cx, cy, 0).applyMatrix4(m.matrixWorld).project(camera);
-      const u = tmpV.x * 0.5 + 0.5, v = tmpV.y * 0.5 + 0.5;
-      x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v);
-    }
-    focusTarget.set(x0 - 0.006, y0 - 0.006, x1 + 0.006, y1 + 0.006);
-    if (pu.u_focus.value < 0.02) focusRect.copy(focusTarget); else focusRect.lerp(focusTarget, k(0.3));
-  }
-  pu.u_focusRect.value.copy(focusRect); pu.u_focus.value = focusAmt;
-  pu.u_focusClean.value = P.focusClean; pu.u_focusGrain.value = P.focusGrain;
-  pu.u_time.value = t;
-  pu.u_bendAmount.value = P.lens ? P.bendAmount : 0; pu.u_maxDistort.value = P.lens ? P.maxDistort : 0;
-  pu.u_vignetteStrength.value = P.lens ? P.vignette : 0; pu.u_grain.value = P.lens ? P.grain : 0;
-  pu.u_fluid.value = vel[0].texture; pu.u_smear.value = fluidOn ? P.smear : 0; pu.u_showFluid.value = fluidOn && P.showFluid ? 1 : 0;
+  grassU.uTime.value = t; skyU.uTime.value = t; sun.intensity = P.sun;
+  stepFluid(dt);
+  const wu = water.material.uniforms;
+  wu.uTime.value = t; wu.uFluid.value = vel[0].texture; wu.uReflect.value = P.reflect; wu.uRipple.value = P.ripple; wu.uFluidRipple.value = P.fluidRipple;
+  textMat.uniforms.uFluid.value = vel[0].texture;
+  const tv = entered && !leaving ? Math.max(0, 1 - Math.max(0, dolly) * 1.4) : 0;
+  textMat.uniforms.uOpacity.value += (tv - textMat.uniforms.uOpacity.value) * k(0.05);
+  textMat.uniforms.uRise.value += ((entered ? 0 : 0.03) + Math.max(0, dolly) * 0.05 - textMat.uniforms.uRise.value) * k(0.05);
+  $('#cta').style.opacity = entered && !leaving ? Math.max(0, 1 - dolly * 2) : 0;
 
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
-  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  renderer.autoClear = false; renderer.render(textScene, fsCam); renderer.autoClear = true;
+
+  const pu = post.material.uniforms;
+  pu.u_time.value = t; pu.u_fluid.value = vel[0].texture; pu.u_exposure.value = P.exposure; pu.u_smear.value = P.smear;
+  pu.u_bendAmount.value = P.lens ? P.bendAmount : 0; pu.u_maxDistort.value = P.lens ? P.maxDistort : 0;
+  pu.u_vignetteStrength.value = P.lens ? P.vignette : 0; pu.u_grain.value = P.lens ? P.grain : 0;
+  pu.u_fade.value += ((leaving ? 1 : 0) - pu.u_fade.value) * k(leaving ? 0.08 : 0.05);
+  renderer.setRenderTarget(null); renderer.render(postScene, fsCam);
   requestAnimationFrame(frame);
 }
 
 /* ---------- start ---------- */
 (async () => {
-  try { await Promise.all([document.fonts.load('600 46px "Inter Tight"'), document.fonts.load('400 46px "Inter Tight"'), document.fonts.load('800 210px "Inter Tight"')]); } catch (e) {}
-  DRAW['Signal Fest'](cards[4].cv.getContext('2d')); cards[4].img.material.uniforms.uTexture.value.needsUpdate = true;
-  readTheme(); resize(); layout(true);
-  msg.remove();
-  frame();
+  let shown = 0; const tick = v => { shown = Math.max(shown, v); pct.textContent = `Loading ${Math.round(shown)}%`; };
+  tick(20);
+  try { await Promise.all([document.fonts.load('italic 400 80px "Instrument Serif"'), document.fonts.load('500 80px "Inter Tight"'), document.fonts.load('400 20px "Inter Tight"')]); } catch (e) {}
+  tick(55);
+  resize();
+  renderer.compile(scene, camera); tick(85);
+  frame(); tick(100);
+  pct.textContent = 'Ready';
+  enterBtn.classList.add('on'); enterBtn.focus({ preventScroll: true });
+  enterBtn.addEventListener('click', () => {
+    $('#intro').classList.add('gone'); document.body.classList.add('ready');
+    entered = true; dollyT = 0;
+  }, { once: true });
 })();
 }
 </script>

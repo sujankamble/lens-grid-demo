@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lens Grid Demo</title>
+<meta name="claude:search" content="An interactive WebGL demo of a filmic project grid: image cards ripple, fold back into the distance as they scroll toward the top, and the whole frame goes through a lens pass with barrel distortion, chromatic aberration, vignette and film grain. Scroll or drag to move, move the mouse to tilt the camera and stir a GPU fluid simulation that pushes and smears the cards; hovering a card brings it into sharp focus while the others dim. Tweak every layer in a settings panel. Resembles award-winning studio portfolio sites built with three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a quiet studio portfolio, filmed rather than printed.
+IDEA: a camera looking at prints laid on a table; the lens itself is part of the look.
+PICTURE: the full-screen WebGL grid, every layer live and tweakable.
+COLOUR and TYPE: warm paper grey and near-black ink; Inter Tight with Instrument Serif italic for accent words.
+LAYOUT: fixed header, centred title and filter pills, cards scroll and fold behind them; settings top-right.
+*/
+:root{--bg:#e8e6e3;--ink:#1c1c1c;--pill:#ffffff;--soft:rgba(28,28,28,.55);--line:rgba(28,28,28,.14)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#151515;--ink:#ece9e4;--pill:#262626;--soft:rgba(236,233,228,.6);--line:rgba(236,233,228,.16)}}
+:root[data-theme=dark]{--bg:#151515;--ink:#ece9e4;--pill:#262626;--soft:rgba(236,233,228,.6);--line:rgba(236,233,228,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px max(3vw,16px);pointer-events:none;z-index:3}
+.brand{font-weight:600;font-size:22px;letter-spacing:-.03em}
+.brand i{font-family:"Instrument Serif",serif;font-weight:400;font-size:25px;letter-spacing:0}
+.hint{font-size:14px;color:var(--soft)}
+.hero{position:fixed;left:0;right:0;top:clamp(64px,9vh,96px);text-align:center;z-index:2;pointer-events:none;padding:0 16px}
+h1{margin:0;font-weight:600;font-size:clamp(36px,6vw,72px);line-height:1.02;letter-spacing:-.045em;text-wrap:balance}
+h1 i{font-family:"Instrument Serif",serif;font-weight:400;letter-spacing:-.01em}
+.pills{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:18px;padding:4px;border-radius:99px;background:color-mix(in srgb,var(--pill) 70%,transparent);backdrop-filter:blur(8px);pointer-events:auto}
+.pills button{font:inherit;font-size:14px;color:var(--ink);background:var(--pill);border:1px solid var(--line);border-radius:99px;padding:8px 14px;min-height:36px;cursor:pointer;transition:background .4s cubic-bezier(.19,1,.22,1),color .4s cubic-bezier(.19,1,.22,1)}
+.pills button sup{font-size:10px;margin-left:2px}
+.pills button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pills button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.foot{position:fixed;left:max(3vw,16px);right:max(3vw,16px);bottom:18px;display:flex;justify-content:space-between;gap:12px;align-items:end;z-index:2;pointer-events:none;font-size:13px;color:var(--soft)}
+.foot b{display:inline-block;font-weight:400;color:var(--ink);background:var(--pill);border:1px solid var(--line);border-radius:99px;padding:8px 14px}
+#msg{position:fixed;inset:0;display:grid;place-items:center;z-index:5;font-size:15px;color:var(--soft);pointer-events:none;text-align:center;padding:24px}
+#toast{position:fixed;left:50%;bottom:64px;transform:translate(-50%,20px);opacity:0;z-index:6;background:var(--ink);color:var(--bg);border-radius:99px;padding:10px 18px;font-size:14px;transition:.5s cubic-bezier(.19,1,.22,1);pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.lil-gui.root{position:fixed;top:68px;right:max(3vw,16px);z-index:4;--width:260px;--font-family:"Inter Tight",system-ui,sans-serif;--font-size:12px;--input-font-size:12px}
+@media (max-width:600px){.hint{display:none}.foot .note{display:none}.lil-gui.root{top:auto;bottom:64px;right:16px;left:16px;--width:auto;max-height:50vh;overflow:auto}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Interactive WebGL project grid"></canvas>
+<header><a class="brand" href="index.html" title="Back to home" style="pointer-events:auto;color:inherit;text-decoration:none">lens<i>/grid</i></a><div class="hint">Scroll or drag · move the mouse to stir · press L to toggle the lens</div></header>
+<div class="hero">
+  <h1>Selected <i>work</i></h1>
+  <div class="pills" id="pills" role="group" aria-label="Filter projects"></div>
+</div>
+<div class="foot"><b>Scroll to move</b><span class="note">Effect study · covers and project names are generated samples</span></div>
+<div id="msg">Loading three.js…</div>
+<div id="toast"></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","lil-gui":"https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import GUI from 'lil-gui';
+{
+const msg = document.getElementById('msg');
+const canvas = document.getElementById('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); }
+catch (e) { msg.textContent = 'This demo needs WebGL, which this browser could not start.'; throw e; }
+
+THREE.ColorManagement.enabled = false;
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(DPR);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- parameters (all live in the panel) ---------- */
+const P = {
+  lens: true, bendAmount: -0.15, maxDistort: 0.4, vignette: 0.05, grain: 0.07,
+  ripple: reduce ? 3 : 12, fold: 1200, foldStart: 100, foldEnd: 700, ease: 0.05,
+  drift: reduce ? 0 : 1, tilt: 1, fog: true, flakes: true, arches: true,
+  fluid: true, push: 14, glow: 0.08, smear: 0.003, force: 1, brush: 0.0025, dissipation: 0.975, iterations: 10, showFluid: false,
+  focus: true, focusClean: 1, focusGrain: 0.8, dim: 0.35, calm: true, zoom: 1.1
+};
+
+/* ---------- sample projects with procedural covers ---------- */
+const DATA = [
+  ['Monolith', 'Immersive Website', 'digital'], ['Desk OS', 'Website Design', 'digital'],
+  ['Orbit Lab', 'Interactive Globe', 'digital'], ['Contour', 'Generative Motion', 'motion'],
+  ['Signal Fest', 'Festival Identity', 'branding'], ['Archway', '3D Interior Study', 'experiment'],
+  ['Bloom Skin', 'Campaign Visuals', 'branding'], ['Tide Report', 'Data Story', 'digital'],
+  ['Prism', 'Shader Experiment', 'experiment'], ['Halo', 'Product Film', 'motion'],
+  ['Blockwork', 'Brand Identity', 'branding'], ['Fieldnotes', 'WebGL Particles', 'experiment']
+];
+const CW = 1024, CH = 538;
+const lg = (x, x0, y0, x1, y1, stops) => { const g = x.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g; };
+const rg = (x, cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g; };
+const DRAW = {
+  Monolith(x) {
+    x.fillStyle = lg(x, 0, 0, 0, CH, ['#0a1640', '#1d3f8f', '#08122e']); x.fillRect(0, 0, CW, CH);
+    x.fillStyle = '#0b1a44'; x.beginPath(); x.moveTo(0, 380); x.quadraticCurveTo(220, 250, 420, 380); x.fill();
+    x.beginPath(); x.moveTo(600, 380); x.quadraticCurveTo(860, 230, CW, 330); x.lineTo(CW, 380); x.fill();
+    x.shadowColor = '#7cc2ff'; x.shadowBlur = 80;
+    x.fillStyle = lg(x, 0, 140, 0, 380, ['#cfe9ff', '#5d9cf0', '#2a5bc4']); x.fillRect(400, 150, 230, 230);
+    x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.moveTo(400, 150); x.lineTo(450, 115); x.lineTo(680, 115); x.lineTo(630, 150); x.fill();
+    x.fillStyle = 'rgba(20,60,150,.6)'; x.beginPath(); x.moveTo(630, 150); x.lineTo(680, 115); x.lineTo(680, 345); x.lineTo(630, 380); x.fill();
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(150,200,255,${0.05 + Math.random() * 0.15})`; x.fillRect(Math.random() * CW, 385 + i * 4, 60 + Math.random() * 300, 1.5); }
+  },
+  'Desk OS'(x) {
+    x.fillStyle = lg(x, 0, 0, 0, CH, ['#d8c6b2', '#bda48c']); x.fillRect(0, 0, CW, CH);
+    x.fillStyle = '#8d6e55'; x.fillRect(0, 430, CW, 108);
+    x.fillStyle = '#1b1b1f'; x.beginPath(); x.roundRect(300, 120, 440, 290, 14); x.fill();
+    const cols = ['#ff6b4a', '#ffd166', '#06d6a0', '#118ab2', '#ef476f', '#f4f1de'];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) { x.fillStyle = cols[(r * 7 + c) % 6]; x.fillRect(330 + c * 56, 150 + r * 62, 44, 50); }
+    x.fillStyle = '#b9b9be'; x.beginPath(); x.moveTo(270, 410); x.lineTo(770, 410); x.lineTo(800, 440); x.lineTo(240, 440); x.fill();
+    x.fillStyle = '#5a7a4f'; x.beginPath(); x.ellipse(140, 300, 60, 120, -0.3, 0, 7); x.fill();
+    x.fillStyle = '#6f8fb3'; x.fillRect(850, 330, 70, 100);
+  },
+  'Orbit Lab'(x) {
+    x.fillStyle = rg(x, 512, 300, 700, ['#0d3a52', '#04131f']); x.fillRect(0, 0, CW, CH);
+    x.shadowColor = '#8fd3ff'; x.shadowBlur = 70;
+    x.fillStyle = rg(x, 440, 260, 300, ['#8fcbe9', '#2b6a99', '#0a2438']); x.beginPath(); x.arc(512, 330, 230, 0, 7); x.fill();
+    x.shadowBlur = 0; x.save(); x.beginPath(); x.arc(512, 330, 230, 0, 7); x.clip();
+    x.fillStyle = 'rgba(190,170,120,.65)'; [[430, 260, 70, 40], [560, 330, 90, 55], [470, 420, 50, 30], [620, 220, 40, 25]].forEach(([a, b, c, d]) => { x.beginPath(); x.ellipse(a, b, c, d, 0.6, 0, 7); x.fill(); });
+    x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.arc(640, 400, 260, 0, 7); x.fill(); x.restore();
+    for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.6})`; x.fillRect(Math.random() * CW, Math.random() * CH, 1.5, 1.5); }
+  },
+  Contour(x) {
+    x.fillStyle = '#14110d'; x.fillRect(0, 0, CW, CH); x.lineWidth = 2;
+    for (let k = 0; k < 44; k++) {
+      x.strokeStyle = `rgba(214,180,120,${0.25 + 0.5 * Math.sin(k * 0.4) ** 2})`; x.beginPath();
+      for (let px = 0; px <= CW; px += 8) { const y = -20 + k * 13 + Math.sin(px * 0.009 + k * 0.3) * 34 + Math.sin(px * 0.023 - k * 0.5) * 16; px ? x.lineTo(px, y) : x.moveTo(px, y); }
+      x.stroke();
+    }
+  },
+  'Signal Fest'(x) {
+    x.fillStyle = lg(x, 0, 0, CW, 0, ['#ff5a36', '#ff9ad5', '#7b6cff']); x.fillRect(0, 0, CW, CH);
+    x.font = '800 210px "Inter Tight", sans-serif'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText('SIGNAL', -40, 280);
+    x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 3; x.strokeText('SIGNAL', 120, 110); x.strokeText('SIGNAL', 120, 450);
+  },
+  Archway(x) {
+    x.fillStyle = '#edd9d2'; x.fillRect(0, 0, CW, CH);
+    x.fillStyle = lg(x, 0, 380, 0, CH, ['#c9b8c8', '#9f9bc0']); x.fillRect(0, 380, CW, 158);
+    [[110, 170], [430, 170], [750, 170]].forEach(([ax, w]) => {
+      x.fillStyle = '#f6e8e2'; x.fillRect(ax - 40, 40, w + 80, 340);
+      x.fillStyle = lg(x, 0, 90, 0, 380, ['#c8d4f5', '#e8c9dc']); x.beginPath(); x.moveTo(ax, 380); x.lineTo(ax, 90 + w / 2); x.arc(ax + w / 2, 90 + w / 2, w / 2, Math.PI, 0); x.lineTo(ax + w, 380); x.fill();
+      x.fillStyle = 'rgba(246,232,226,.35)'; x.fillRect(ax - 40, 392, w + 80, 70);
+    });
+  },
+  'Bloom Skin'(x) {
+    x.fillStyle = lg(x, 0, 0, CW, CH, ['#f6d5e3', '#cfd8ff']); x.fillRect(0, 0, CW, CH);
+    [['#ffb3c7', 200, 160, 220], ['#b8c7ff', 800, 380, 260], ['#ffe2a8', 620, 120, 180], ['#d6b8ff', 330, 430, 200]].forEach(([c, a, b, r]) => { x.fillStyle = rg(x, a, b, r, [c, 'rgba(255,255,255,0)']); x.fillRect(0, 0, CW, CH); });
+    x.shadowColor = 'rgba(80,40,80,.25)'; x.shadowBlur = 40; x.shadowOffsetY = 20;
+    x.fillStyle = '#fff'; x.beginPath(); x.roundRect(452, 120, 120, 300, 30); x.fill();
+    x.shadowColor = 'transparent'; x.fillStyle = '#f0a3bb'; x.beginPath(); x.roundRect(472, 90, 80, 50, 12); x.fill();
+  },
+  'Tide Report'(x) {
+    x.fillStyle = lg(x, 0, 0, 0, CH, ['#ffe9d6', '#f7c6a3', '#2f5d8a', '#163a5e']); x.fillRect(0, 0, CW, CH);
+    x.fillStyle = 'rgba(255,240,220,.9)'; x.beginPath(); x.arc(760, 230, 60, 0, 7); x.fill();
+    for (let k = 0; k < 14; k++) {
+      x.strokeStyle = `rgba(255,255,255,${0.15 + k * 0.03})`; x.lineWidth = 2; x.beginPath();
+      for (let px = 0; px <= CW; px += 10) { const y = 300 + k * 17 + Math.sin(px * 0.02 + k) * (3 + k * 0.6); px ? x.lineTo(px, y) : x.moveTo(px, y); }
+      x.stroke();
+    }
+  },
+  Prism(x) {
+    x.fillStyle = '#101018'; x.fillRect(0, 0, CW, CH); x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 26; i++) {
+      const cx = 200 + Math.random() * 620, cy = 60 + Math.random() * 420, s = 60 + Math.random() * 160, h = (i * 37) % 360;
+      x.fillStyle = `hsla(${h},70%,55%,.22)`; x.beginPath(); x.moveTo(cx, cy - s); x.lineTo(cx + s, cy + s * 0.7); x.lineTo(cx - s, cy + s * 0.7); x.fill();
+    }
+    x.globalCompositeOperation = 'source-over';
+  },
+  Halo(x) {
+    x.fillStyle = '#050505'; x.fillRect(0, 0, CW, CH);
+    x.shadowColor = '#ffb36b'; x.shadowBlur = 70; x.strokeStyle = '#ffcf99'; x.lineWidth = 22;
+    x.beginPath(); x.arc(512, 269, 170, 0, 7); x.stroke();
+    x.shadowBlur = 30; x.fillStyle = rg(x, 490, 250, 70, ['#fff3e0', '#c9864a']); x.beginPath(); x.arc(512, 269, 60, 0, 7); x.fill();
+  },
+  Blockwork(x) {
+    x.fillStyle = '#efe6da'; x.fillRect(0, 0, CW, CH);
+    const box = (cx, cy, s, h, c) => {
+      x.fillStyle = c[0]; x.beginPath(); x.moveTo(cx, cy - h); x.lineTo(cx + s, cy - h - s / 2); x.lineTo(cx, cy - h - s); x.lineTo(cx - s, cy - h - s / 2); x.fill();
+      x.fillStyle = c[1]; x.beginPath(); x.moveTo(cx - s, cy - h - s / 2); x.lineTo(cx, cy - h); x.lineTo(cx, cy); x.lineTo(cx - s, cy - s / 2); x.fill();
+      x.fillStyle = c[2]; x.beginPath(); x.moveTo(cx + s, cy - h - s / 2); x.lineTo(cx, cy - h); x.lineTo(cx, cy); x.lineTo(cx + s, cy - s / 2); x.fill();
+    };
+    const pal = [['#f4c9a8', '#d98c5f', '#b9643d'], ['#f2e3c9', '#cdb38a', '#a8895c'], ['#e8b4a0', '#c66f55', '#97492f']];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) box(150 + c * 150 + (r % 2) * 75, 200 + r * 85, 60, 20 + ((r * 7 + c * 3) % 5) * 22, pal[(r + c) % 3]);
+  },
+  Fieldnotes(x) {
+    x.fillStyle = '#0f2a1f'; x.fillRect(0, 0, CW, CH);
+    for (let r = 1; r < 28; r++) {
+      const z = r / 28, y = 120 + z * z * 420, s = 0.6 + z * 4;
+      for (let c = -20; c <= 20; c++) { const px = 512 + c * (10 + z * 40); x.fillStyle = `rgba(200,242,160,${0.2 + z * 0.7})`; x.beginPath(); x.arc(px, y + Math.sin(c * 0.5 + r) * 4 * z, s, 0, 7); x.fill(); }
+    }
+  }
+};
+
+/* ---------- three.js scene ---------- */
+const scene = new THREE.Scene();
+const camZ = 1000;
+const camera = new THREE.PerspectiveCamera(45, 1, 10, 5000);
+const rt = new THREE.WebGLRenderTarget(2, 2);
+let W = innerWidth, H = innerHeight;
+const theme = { bg: new THREE.Color(), ink: new THREE.Color(), inkCss: '#1c1c1c' };
+scene.fog = new THREE.Fog(0xffffff, 1100, 2400);
+
+const shared = {
+  u_time: { value: 0 }, u_ripple: { value: P.ripple }, u_fold: { value: P.fold },
+  u_bendPoint: { value: new THREE.Vector2() },
+  fogColor: { value: new THREE.Color() }, fogNear: { value: 1100 }, fogFar: { value: 2400 },
+  u_fluidTex: { value: null }, u_fluidPush: { value: 18 }, u_fluidGlow: { value: 0.08 }
+};
+const cardVert = `
+uniform float u_time; uniform float u_ripple; uniform float u_fold; uniform vec2 u_bendPoint;
+uniform sampler2D u_fluidTex; uniform float u_fluidPush; uniform float u_calm;
+varying vec2 vUv; varying float zPos; varying float vFluid;
+void main(){
+  vUv = uv;
+  vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
+  float noise = sin((wp.x - wp.y * 0.1) * 0.03 - u_time * 1.1 + cos(wp.z * 0.04) * 10.) * 50.;
+  vec3 p = position;
+  float ripple = sin((wp.x - wp.y) * 0.02 - u_time * 2.) * u_ripple * (1. - u_calm);   // constant diagonal wave (stills on focus)
+  p.z += ripple;
+  float f = smoothstep(u_bendPoint.x, u_bendPoint.y, wp.y);             // 0 below the bend, 1 near the top
+  p.z -= u_fold * f + noise * f;                                         // fold back into the distance
+  zPos = ripple;
+  // fluid: find where this vertex lands on screen, read the fluid velocity there, push the vertex along it
+  vec4 ep = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  vec2 fv = texture2D(u_fluidTex, ep.xy / ep.w * 0.5 + 0.5).xy;
+  vec2 off = fv * u_fluidPush * (1. - u_calm); float ol = length(off); if (ol > 36.) off *= 36. / ol;
+  p.xy += off / vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));   // px → local units
+  vFluid = length(fv);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const cardFrag = `
+uniform sampler2D uTexture; uniform vec2 u_imageSize; uniform vec2 u_meshSize;
+uniform float u_innerScale; uniform float u_opacity; uniform float u_isLabel;
+uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; uniform float u_fluidGlow; uniform float u_dim;
+varying vec2 vUv; varying float zPos; varying float vFluid;
+vec2 coverUv(vec2 s, vec2 i, vec2 uv){
+  float sr = s.x / s.y, ir = i.x / i.y;
+  vec2 n = sr < ir ? vec2(i.x * (s.y / i.y), s.y) : vec2(s.x, i.y * (s.x / i.x));
+  vec2 o = (sr < ir ? vec2((n.x - s.x) / 2.0, 0.0) : vec2(0.0, (n.y - s.y) / 2.0)) / n;
+  return uv * s / n + o;
+}
+void main(){
+  vec2 uv = vUv;
+  if (u_isLabel < 0.5) { uv = coverUv(u_meshSize, u_imageSize, vUv); uv = (uv - 0.5) / u_innerScale + 0.5; }
+  vec4 c = texture2D(uTexture, uv);
+  if (u_isLabel < 0.5) c.rgb += smoothstep(0., 10., zPos * 0.3) * 0.3;  // light catching ripple crests
+  if (u_isLabel < 0.5) c.rgb += min(vFluid * u_fluidGlow, 0.3);          // stirred areas brighten
+  // dim: desaturate and wash toward the background while another tile has focus
+  float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+  c.rgb = mix(c.rgb, mix(vec3(l), fogColor, 0.55), u_dim);
+  float depth = gl_FragCoord.z / gl_FragCoord.w;
+  c.a *= smoothstep(2300., 1600., depth);
+  c.rgb = mix(c.rgb, fogColor, smoothstep(fogNear, fogFar, depth));
+  c.a *= u_opacity;
+  gl_FragColor = c;
+}`;
+
+const planeGeo = new THREE.PlaneGeometry(1, 1, 12, 12);
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = maxAniso; return t; };
+const mat = (extra) => new THREE.ShaderMaterial({
+  vertexShader: cardVert, fragmentShader: cardFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { ...shared, uTexture: { value: null }, u_imageSize: { value: new THREE.Vector2(CW, CH) }, u_meshSize: { value: new THREE.Vector2(1, 1) }, u_innerScale: { value: 1 }, u_opacity: { value: 1 }, u_isLabel: { value: 0 }, u_dim: { value: 0 }, u_calm: { value: 0 }, ...extra }
+});
+
+const cards = DATA.map(([name, desc, cat], i) => {
+  const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+  DRAW[name](cv.getContext('2d'));
+  const lc = document.createElement('canvas'); lc.width = 1640; lc.height = 148;
+  const group = new THREE.Group();
+  const img = new THREE.Mesh(planeGeo, mat({})); img.material.uniforms.uTexture.value = tex(cv);
+  const lab = new THREE.Mesh(planeGeo, mat({ u_isLabel: { value: 1 } })); lab.material.uniforms.uTexture.value = tex(lc);
+  img.renderOrder = 2 + i * 2; lab.renderOrder = 3 + i * 2; img.frustumCulled = lab.frustumCulled = false;
+  group.add(img, lab); scene.add(group);
+  return { name, desc, cat, group, img, lab, lc, cv, x: 0, y: -4000, tx: 0, ty: 0, op: 0, show: true, scale: 1, dim: 0, calm: 0 };
+});
+
+function drawLabel(c) {
+  const x = c.lc.getContext('2d'); x.clearRect(0, 0, 1640, 148);
+  x.fillStyle = theme.inkCss; x.textBaseline = 'top';
+  x.font = '600 46px "Inter Tight", sans-serif'; x.fillText(c.name, 0, 8);
+  x.font = '400 46px "Inter Tight", sans-serif'; x.fillText(c.desc, 0, 66);
+  x.font = '400 50px "Inter Tight", sans-serif'; x.textAlign = 'right'; x.fillText('↘', 1636, 62); x.textAlign = 'left';
+  x.globalAlpha = 0.45; x.fillRect(0, 140, 1640, 3); x.globalAlpha = 1;
+  c.lab.material.uniforms.uTexture.value.needsUpdate = true;
+}
+
+/* background arches, washed out by fog */
+const archCanvas = document.createElement('canvas'); archCanvas.width = 2048; archCanvas.height = 1024;
+const arches = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(archCanvas), transparent: true, depthWrite: false, fog: true }));
+arches.position.z = -650; arches.renderOrder = 0; scene.add(arches);
+function drawArches() {
+  const x = archCanvas.getContext('2d'); x.clearRect(0, 0, 2048, 1024);
+  const dark = theme.bg.r < 0.3;
+  x.filter = 'blur(10px)';
+  [[60, 300], [1680, 300], [330, 240], [1480, 240]].forEach(([ax, w]) => {
+    x.fillStyle = dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.75)'; x.fillRect(ax - 30, 80, w + 60, 944);
+    x.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(120,110,105,.18)';
+    x.beginPath(); x.moveTo(ax, 1024); x.lineTo(ax, 160 + w / 2); x.arc(ax + w / 2, 160 + w / 2, w / 2, Math.PI, 0); x.lineTo(ax + w, 1024); x.fill();
+  });
+  x.filter = 'none'; arches.material.map.needsUpdate = true;
+}
+
+/* floating flakes */
+const FN = 140, fpos = new Float32Array(FN * 3), fseed = new Float32Array(FN);
+for (let i = 0; i < FN; i++) { fpos[i * 3] = (Math.random() - 0.5) * 2600; fpos[i * 3 + 1] = Math.random(); fpos[i * 3 + 2] = -1400 + Math.random() * 1700; fseed[i] = Math.random(); }
+const fgeo = new THREE.BufferGeometry();
+fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3)); fgeo.setAttribute('aSeed', new THREE.BufferAttribute(fseed, 1));
+const flakes = new THREE.Points(fgeo, new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { u_time: shared.u_time, u_h: { value: 1000 }, u_dpr: { value: DPR }, u_color: { value: new THREE.Color() } },
+  vertexShader: `uniform float u_time; uniform float u_h; uniform float u_dpr; attribute float aSeed; varying float vA; varying float vS;
+    void main(){ vec3 p = position; float range = u_h * 2.4;
+      p.y = mod(p.y * range + u_time * (14. + aSeed * 22.), range) - range * 0.5;
+      p.x += sin(u_time * 0.4 + aSeed * 30.) * 40.;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+      gl_PointSize = (4. + aSeed * 9.) * u_dpr * (1000. / -mv.z); vA = smoothstep(2600., 900., -mv.z); vS = aSeed; }`,
+  fragmentShader: `uniform vec3 u_color; varying float vA; varying float vS;
+    void main(){ vec2 q = gl_PointCoord - 0.5; q.x *= 1.0 + vS; float d = length(q);
+      gl_FragColor = vec4(u_color, smoothstep(0.5, 0.15, d) * 0.35 * vA); }`
+}));
+flakes.renderOrder = 100; flakes.frustumCulled = false; scene.add(flakes);
+
+/* ---------- fluid simulation: "stable fluids" on a 128×128 grid, all on the GPU ----------
+   each frame: advect velocity → add mouse splat → divergence → pressure (Jacobi) → subtract pressure gradient */
+const FR = 128;
+const fluidOK = renderer.capabilities.isWebGL2;
+const mkRT = () => new THREE.WebGLRenderTarget(FR, FR, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+const vel = [mkRT(), mkRT()], prs = [mkRT(), mkRT()], divRT = mkRT();
+const swap = a => { const t = a[0]; a[0] = a[1]; a[1] = t; };
+const fsScene = new THREE.Scene(), fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); fsQuad.frustumCulled = false; fsScene.add(fsQuad);
+const texel = { value: new THREE.Vector2(1 / FR, 1 / FR) };
+const fmat = (frag, u) => new THREE.ShaderMaterial({
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: `precision highp float; varying vec2 vUv; uniform vec2 texel;
+    #define S(t, o) texture2D(t, vUv + o)
+    ${frag}`,
+  uniforms: { texel, ...u }, depthTest: false, depthWrite: false
+});
+const advect = fmat(`uniform sampler2D uVel; uniform float dt; uniform float diss;
+  void main(){ vec2 v = texture2D(uVel, vUv).xy; gl_FragColor = vec4(texture2D(uVel, vUv - v * dt).xy * diss, 0., 1.); }`,
+  { uVel: { value: null }, dt: { value: 0 }, diss: { value: 0.975 } });
+const splat = fmat(`uniform sampler2D uVel; uniform vec2 point; uniform vec2 force; uniform float radius; uniform float aspect;
+  void main(){ vec2 d = vUv - point; d.x *= aspect; float g = exp(-dot(d, d) / radius);
+    gl_FragColor = vec4(texture2D(uVel, vUv).xy + force * g, 0., 1.); }`,
+  { uVel: { value: null }, point: { value: new THREE.Vector2() }, force: { value: new THREE.Vector2() }, radius: { value: 0.0025 }, aspect: { value: 1 } });
+const divergence = fmat(`uniform sampler2D uVel;
+  void main(){ float L = S(uVel, vec2(-texel.x, 0.)).x, R = S(uVel, vec2(texel.x, 0.)).x, B = S(uVel, vec2(0., -texel.y)).y, T = S(uVel, vec2(0., texel.y)).y;
+    gl_FragColor = vec4(0.5 * (R - L + T - B), 0., 0., 1.); }`, { uVel: { value: null } });
+const pressure = fmat(`uniform sampler2D uP; uniform sampler2D uDiv;
+  void main(){ float L = S(uP, vec2(-texel.x, 0.)).x, R = S(uP, vec2(texel.x, 0.)).x, B = S(uP, vec2(0., -texel.y)).x, T = S(uP, vec2(0., texel.y)).x;
+    gl_FragColor = vec4((L + R + B + T - texture2D(uDiv, vUv).x) * 0.25, 0., 0., 1.); }`, { uP: { value: null }, uDiv: { value: null } });
+const gradient = fmat(`uniform sampler2D uP; uniform sampler2D uVel;
+  void main(){ float L = S(uP, vec2(-texel.x, 0.)).x, R = S(uP, vec2(texel.x, 0.)).x, B = S(uP, vec2(0., -texel.y)).x, T = S(uP, vec2(0., texel.y)).x;
+    gl_FragColor = vec4(texture2D(uVel, vUv).xy - 0.5 * vec2(R - L, T - B), 0., 1.); }`, { uP: { value: null }, uVel: { value: null } });
+const fsCam = new THREE.Camera();
+const runPass = (m, target) => { fsQuad.material = m; renderer.setRenderTarget(target); renderer.render(fsScene, fsCam); };
+const fp = new THREE.Vector2(-1, -1), fpLast = new THREE.Vector2(-1, -1); let fpMoved = false;
+[vel[0], vel[1], prs[0], prs[1], divRT].forEach(r => { renderer.setRenderTarget(r); renderer.setClearColor(0x000000, 0); renderer.clear(); });
+renderer.setRenderTarget(null);
+function stepFluid(dt) {
+  advect.uniforms.uVel.value = vel[0].texture; advect.uniforms.dt.value = dt; advect.uniforms.diss.value = P.dissipation;
+  runPass(advect, vel[1]); swap(vel);
+  if (fpMoved && fpLast.x >= 0 && dt > 0) {
+    const su = splat.uniforms;
+    su.uVel.value = vel[0].texture; su.point.value.copy(fp); su.aspect.value = W / H; su.radius.value = P.brush;
+    su.force.value.set((fp.x - fpLast.x) / dt, (fp.y - fpLast.y) / dt);
+    const fl = su.force.value.length(); if (fl > 2.5) su.force.value.multiplyScalar(2.5 / fl);   // cap very fast flicks
+    su.force.value.multiplyScalar(P.force);
+    runPass(splat, vel[1]); swap(vel);
+  }
+  fpLast.copy(fp); fpMoved = false;
+  divergence.uniforms.uVel.value = vel[0].texture; runPass(divergence, divRT);
+  pressure.uniforms.uDiv.value = divRT.texture;
+  for (let i = 0; i < P.iterations; i++) { pressure.uniforms.uP.value = prs[0].texture; runPass(pressure, prs[1]); swap(prs); }
+  gradient.uniforms.uP.value = prs[0].texture; gradient.uniforms.uVel.value = vel[0].texture; runPass(gradient, vel[1]); swap(vel);
+}
+
+/* ---------- lens pass: barrel distortion + chromatic aberration + vignette + grain ---------- */
+const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { tDiffuse: { value: rt.texture }, u_time: { value: 0 }, u_maxDistort: { value: 0.4 }, u_bendAmount: { value: -0.15 }, u_vignetteStrength: { value: 0.05 }, u_grain: { value: 0.07 }, u_fluid: { value: null }, u_smear: { value: 0.004 }, u_showFluid: { value: 0 },
+    u_focusRect: { value: new THREE.Vector4(0, 0, 0, 0) }, u_focus: { value: 0 }, u_focusClean: { value: 1 }, u_focusGrain: { value: 0.8 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: `precision highp float;
+    uniform sampler2D tDiffuse; uniform float u_time; uniform float u_maxDistort; uniform float u_bendAmount; uniform float u_vignetteStrength; uniform float u_grain;
+    uniform sampler2D u_fluid; uniform float u_smear; uniform float u_showFluid;
+    uniform vec4 u_focusRect; uniform float u_focus; uniform float u_focusClean; uniform float u_focusGrain;
+    varying vec2 vUv;
+    // 1 inside the hovered tile's screen rectangle, 0 outside, with a soft edge
+    float inRect(vec2 p, vec4 r, float s){ vec2 a = smoothstep(r.xy - s, r.xy + s, p); vec2 b = 1. - smoothstep(r.zw - s, r.zw + s, p); return a.x * a.y * b.x * b.y; }
+    const int iterations = 5;
+    vec2 barrelDistortion(vec2 coord, float amt){ vec2 cc = coord - 0.5; float dist = dot(cc, cc); return coord + cc * dist * amt; }
+    float sat(float t){ return clamp(t, 0.0, 1.0); }
+    float linterp(float t){ return sat(1.0 - abs(2.0 * t - 1.0)); }
+    float remap(float t, float a, float b){ return sat((t - a) / (b - a)); }
+    vec4 spectrum_offset(float t){ float lo = step(t, 0.5); float hi = 1.0 - lo; float w = linterp(remap(t, 1.0/6.0, 5.0/6.0));
+      vec4 ret = vec4(lo, 1.0, hi, 1.) * vec4(1.0 - w, w, 1.0 - w, 1.); return pow(ret, vec4(1.0/2.2)); }
+    float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    void main(){
+      float m = inRect(vUv, u_focusRect, 0.012) * u_focus;   // focus mask
+      float clean = 1. - m * u_focusClean;
+      float f = hash12(gl_FragCoord.xy + u_time);
+      vec4 noise = vec4(vec3(f), 0.05) * u_grain * (1. - m * u_focusGrain);
+      vec2 fv = texture2D(u_fluid, vUv).xy;
+      vec2 base = vUv - fv * u_smear * clean;              // liquid smear of the whole frame
+      vec4 sumcol = vec4(0.0), sumw = vec4(0.0);
+      for (int i = 0; i < iterations; i++) {
+        float t = float(i) / float(iterations);
+        vec4 w = spectrum_offset(t); sumw += w;
+        sumcol += w * texture2D(tDiffuse, barrelDistortion(base, u_bendAmount * u_maxDistort * t * clean));
+      }
+      vec2 uv2 = vUv * (1.0 - vUv.yx);
+      float vig = pow(uv2.x * uv2.y * 20.0, u_vignetteStrength);
+      gl_FragColor = mix(vec4(vec3(0.), 1.), sumcol / sumw, vig) + noise;
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.5 + fv * 0.35, 0.6), u_showFluid * clamp(length(fv) * 1.5, 0., 0.85));  // debug view
+    }`
+}));
+const postScene = new THREE.Scene(); postScene.add(post);
+const postCam = new THREE.Camera();
+
+/* ---------- theme ---------- */
+function readTheme() {
+  const cs = getComputedStyle(document.body);
+  theme.bg.setStyle(cs.backgroundColor); theme.ink.setStyle(cs.color); theme.inkCss = cs.color;
+  renderer.setClearColor(theme.bg, 1);
+  scene.fog.color.copy(theme.bg); shared.fogColor.value.copy(theme.bg);
+  flakes.material.uniforms.u_color.value.copy(theme.ink);
+  cards.forEach(drawLabel); drawArches();
+}
+new MutationObserver(readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readTheme);
+
+/* ---------- filters + layout ---------- */
+const CATS = [['all', 'All'], ['branding', 'Branding'], ['digital', 'Digital'], ['motion', 'Motion'], ['experiment', 'Experiment']];
+let filter = 'all';
+const pills = document.getElementById('pills');
+pills.innerHTML = CATS.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === 'all'}">${l}<sup>${k === 'all' ? cards.length : cards.filter(c => c.cat === k).length}</sup></button>`).join('');
+pills.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  filter = b.dataset.k; pills.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  target = 0; layout(false);
+});
+
+let target = 0, smooth = 0, maxScroll = 0, dims = { cw: 1, ih: 1, lh: 1 };
+function layout(snap) {
+  const cols = W < 720 ? 1 : 2;
+  const gridW = cols === 1 ? Math.min(W - 32, 620) : Math.min(W * 0.78, 1500);
+  const gap = cols === 1 ? 0 : Math.max(24, W * 0.025);
+  const cw = (gridW - gap * (cols - 1)) / cols, ih = cw * CH / CW, lh = cw * 74 / 820;
+  const rowH = ih + 10 + lh + (cols === 1 ? 36 : 48);
+  const top = pills.getBoundingClientRect().bottom + 44, startY = H / 2 - top;
+  const vis = cards.filter(c => filter === 'all' || c.cat === filter);
+  vis.forEach((c, i) => { const col = i % cols, row = Math.floor(i / cols); c.tx = -gridW / 2 + cw / 2 + col * (cw + gap); c.ty = startY - row * rowH - ih / 2; });
+  cards.forEach(c => { c.show = vis.includes(c); if (!c.show) c.ty = c.y - 120; if (snap) { c.x = c.tx; c.y = c.ty - 300; } });
+  dims = { cw, ih, lh };
+  maxScroll = Math.max(0, Math.ceil(vis.length / cols) * rowH - (H - top) + 80);
+  target = Math.min(target, maxScroll);
+}
+function resize() {
+  W = innerWidth; H = innerHeight;
+  renderer.setSize(W, H, false);
+  rt.setSize(Math.round(W * DPR), Math.round(H * DPR));
+  camera.aspect = W / H;
+  camera.fov = 2 * Math.atan(H / 2 / camZ) * 180 / Math.PI;   // 1 world unit = 1 CSS pixel at z = 0
+  camera.updateProjectionMatrix();
+  arches.scale.set(W * 1.9, H * 1.9, 1); arches.position.y = H * 0.1;
+  flakes.material.uniforms.u_h.value = H;
+  layout(false);
+}
+addEventListener('resize', resize);
+
+/* ---------- input ---------- */
+addEventListener('wheel', e => { e.preventDefault(); target = Math.max(0, Math.min(maxScroll, target + e.deltaY * (e.deltaMode === 1 ? 40 : 1))); }, { passive: false });
+let dragY = null;
+addEventListener('pointerdown', e => { if (e.target.closest('.lil-gui,.pills')) return; dragY = e.clientY; dragMoved = 0; });
+let dragMoved = 0;
+addEventListener('pointermove', e => {
+  mouse.set(e.clientX / W * 2 - 1, -(e.clientY / H) * 2 + 1);
+  fp.set(e.clientX / W, 1 - e.clientY / H); fpMoved = true;
+  if (dragY !== null) { const d = dragY - e.clientY; dragMoved += Math.abs(d); target = Math.max(0, Math.min(maxScroll, target + d * 1.4)); dragY = e.clientY; }
+});
+addEventListener('pointerup', e => {
+  const wasDrag = dragMoved > 6; dragY = null;
+  if (!wasDrag && hovered && !e.target.closest('.lil-gui,.pills')) toast(`${hovered.name}: a case study would open here`);
+});
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input')) return;
+  const step = { ArrowDown: 120, ArrowUp: -120, PageDown: H * 0.8, PageUp: -H * 0.8, ' ': H * 0.8 }[e.key];
+  if (step) { e.preventDefault(); target = Math.max(0, Math.min(maxScroll, target + step)); }
+  if (e.key === 'l' || e.key === 'L') { P.lens = !P.lens; gui.controllersRecursive().forEach(c => c.updateDisplay()); toast(P.lens ? 'Lens pass on' : 'Lens pass off'); }
+});
+const toastEl = document.getElementById('toast'); let toastT;
+function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 1800); }
+
+/* ---------- settings panel ---------- */
+const gui = new GUI({ title: 'Effect layers' });
+const g1 = gui.addFolder('Lens pass');
+g1.add(P, 'lens').name('Enabled (L)'); g1.add(P, 'bendAmount', -0.6, 0.3, 0.01).name('Barrel bend'); g1.add(P, 'maxDistort', 0, 1.5, 0.01).name('Colour split');
+g1.add(P, 'vignette', 0, 0.4, 0.005).name('Vignette'); g1.add(P, 'grain', 0, 0.25, 0.005).name('Film grain');
+const g2 = gui.addFolder('Cards');
+g2.add(P, 'ripple', 0, 40, 0.5).name('Ripple height'); g2.add(P, 'fold', 0, 2500, 10).name('Fold depth');
+g2.add(P, 'foldStart', -400, 600, 10).name('Fold starts at'); g2.add(P, 'foldEnd', 200, 1200, 10).name('Fold ends at'); g2.add(P, 'ease', 0.01, 0.3, 0.005).name('Scroll ease');
+const g3 = gui.addFolder('Camera');
+g3.add(P, 'drift', 0, 4, 0.05).name('Handheld drift'); g3.add(P, 'tilt', 0, 4, 0.05).name('Mouse tilt');
+const g6 = gui.addFolder('Focus on hover');
+g6.add(P, 'focus').name('Enabled'); g6.add(P, 'focusClean', 0, 1, 0.05).name('Remove lens on tile'); g6.add(P, 'focusGrain', 0, 1, 0.05).name('Remove grain on tile');
+g6.add(P, 'dim', 0, 1, 0.05).name('Dim other tiles'); g6.add(P, 'calm').name('Still the hovered tile'); g6.add(P, 'zoom', 1, 1.3, 0.01).name('Image zoom');
+const g5 = gui.addFolder('Fluid (mouse)');
+g5.add(P, 'fluid').name('Enabled'); g5.add(P, 'push', 0, 80, 1).name('Card push (px)'); g5.add(P, 'glow', 0, 0.4, 0.01).name('Card glow');
+g5.add(P, 'smear', 0, 0.03, 0.0005).name('Frame smear'); g5.add(P, 'force', 0.1, 4, 0.05).name('Stir force'); g5.add(P, 'brush', 0.0005, 0.02, 0.0005).name('Brush size');
+g5.add(P, 'dissipation', 0.9, 0.995, 0.001).name('Persistence'); g5.add(P, 'iterations', 1, 40, 1).name('Pressure steps'); g5.add(P, 'showFluid').name('Show velocity field');
+const g4 = gui.addFolder('Scene');
+g4.add(P, 'fog').name('Depth fog'); g4.add(P, 'flakes').name('Floating flakes'); g4.add(P, 'arches').name('Background arches');
+gui.add({ reset: () => gui.reset() }, 'reset').name('Reset all');
+gui.close();
+
+/* ---------- loop ---------- */
+const mouse = new THREE.Vector2(), sm = new THREE.Vector2(), sm2 = new THREE.Vector2();
+const ray = new THREE.Raycaster(); let hovered = null;
+const euler = new THREE.Euler(); const clock = new THREE.Clock();
+const tmpV = new THREE.Vector3(), focusRect = new THREE.Vector4(), focusTarget = new THREE.Vector4(); let focusAmt = 0;
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const k = n => 1 - Math.pow(1 - n, dt * 60);
+  shared.u_time.value = t;
+  shared.u_ripple.value = P.ripple; shared.u_fold.value = P.fold;
+  shared.u_bendPoint.value.set(P.foldStart * H / 1100, P.foldEnd * H / 1100);
+  shared.fogNear.value = P.fog ? 1100 : 1e5; shared.fogFar.value = P.fog ? 2400 : 2e5;
+  scene.fog.near = shared.fogNear.value; scene.fog.far = shared.fogFar.value;
+  flakes.visible = P.flakes; arches.visible = P.arches;
+
+  smooth += (target - smooth) * k(P.ease);
+
+  const fluidOn = fluidOK && P.fluid;
+  if (fluidOn) stepFluid(dt);
+  shared.u_fluidTex.value = vel[0].texture;
+  shared.u_fluidPush.value = fluidOn ? P.push : 0; shared.u_fluidGlow.value = fluidOn ? P.glow : 0;
+
+  /* camera: handheld drift + mouse tilt, orbiting a point on the card plane */
+  sm.lerp(mouse, k(0.06)); sm2.lerp(mouse, k(0.02));
+  const d = P.drift * 0.0132;
+  euler.set(
+    d * (Math.sin(t * 0.59 * 1.7) * 0.6 + Math.sin(t * 0.59 * 0.6 + 1.3) * 0.4) + sm.y * 0.035 * P.tilt,
+    d * (Math.sin(t * 0.59 * 1.1 + 2.1) * 0.6 + Math.sin(t * 0.59 * 0.4) * 0.4) - sm.x * 0.05 * P.tilt,
+    d * 0.5 * Math.sin(t * 0.21 * 2.0) - 0.05 * (sm.x - sm2.x) * P.tilt
+  );
+  camera.quaternion.setFromEuler(euler); camera.position.set(0, 0, 0); camera.translateZ(camZ);
+
+  /* hover */
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(cards.filter(c => c.show && c.op > 0.5).map(c => c.img))[0];
+  hovered = hit ? cards.find(c => c.img === hit.object) : null;
+  document.body.style.cursor = hovered ? 'pointer' : (dragY !== null ? 'grabbing' : '');
+
+  cards.forEach(c => {
+    c.x += (c.tx - c.x) * k(0.08); c.y += (c.ty - c.y) * k(0.08);
+    c.op += ((c.show ? 1 : 0) - c.op) * k(0.08);
+    c.scale += ((c === hovered ? P.zoom : 1) - c.scale) * k(0.15);
+    c.dim += ((P.focus && hovered && c !== hovered ? P.dim : 0) - c.dim) * k(0.1);
+    c.calm += ((P.focus && P.calm && c === hovered ? 1 : 0) - c.calm) * k(0.1);
+    c.img.material.uniforms.u_dim.value = c.lab.material.uniforms.u_dim.value = c.dim;
+    c.img.material.uniforms.u_calm.value = c.lab.material.uniforms.u_calm.value = c.calm;
+    c.group.visible = c.op > 0.01;
+    c.group.position.set(c.x, c.y + smooth, 0);
+    c.img.scale.set(dims.cw, dims.ih, 1);
+    c.lab.scale.set(dims.cw, dims.lh, 1); c.lab.position.y = -dims.ih / 2 - 10 - dims.lh / 2;
+    const u = c.img.material.uniforms; u.u_meshSize.value.set(dims.cw, dims.ih); u.u_innerScale.value = c.scale; u.u_opacity.value = c.op;
+    c.lab.material.uniforms.u_opacity.value = c.op;
+  });
+
+  /* focus: project the hovered tile (image + label) to screen space for the lens-pass mask */
+  const pu = post.material.uniforms;
+  focusAmt += ((P.focus && hovered ? 1 : 0) - focusAmt) * k(0.12);
+  if (hovered) {
+    camera.updateMatrixWorld(); hovered.group.updateMatrixWorld(true);
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (const m of [hovered.img, hovered.lab]) for (const [cx, cy] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
+      tmpV.set(cx, cy, 0).applyMatrix4(m.matrixWorld).project(camera);
+      const u = tmpV.x * 0.5 + 0.5, v = tmpV.y * 0.5 + 0.5;
+      x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v);
+    }
+    focusTarget.set(x0 - 0.006, y0 - 0.006, x1 + 0.006, y1 + 0.006);
+    if (pu.u_focus.value < 0.02) focusRect.copy(focusTarget); else focusRect.lerp(focusTarget, k(0.3));
+  }
+  pu.u_focusRect.value.copy(focusRect); pu.u_focus.value = focusAmt;
+  pu.u_focusClean.value = P.focusClean; pu.u_focusGrain.value = P.focusGrain;
+  pu.u_time.value = t;
+  pu.u_bendAmount.value = P.lens ? P.bendAmount : 0; pu.u_maxDistort.value = P.lens ? P.maxDistort : 0;
+  pu.u_vignetteStrength.value = P.lens ? P.vignette : 0; pu.u_grain.value = P.lens ? P.grain : 0;
+  pu.u_fluid.value = vel[0].texture; pu.u_smear.value = fluidOn ? P.smear : 0; pu.u_showFluid.value = fluidOn && P.showFluid ? 1 : 0;
+
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- start ---------- */
+(async () => {
+  try { await Promise.all([document.fonts.load('600 46px "Inter Tight"'), document.fonts.load('400 46px "Inter Tight"'), document.fonts.load('800 210px "Inter Tight"')]); } catch (e) {}
+  DRAW['Signal Fest'](cards[4].cv.getContext('2d')); cards[4].img.material.uniforms.uTexture.value.needsUpdate = true;
+  readTheme(); resize(); layout(true);
+  msg.remove();
+  frame();
+})();
+}
+</script>
+</body>
+</html>
