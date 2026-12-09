@@ -396,7 +396,9 @@ const textMat = new THREE.ShaderMaterial({
 const textScene = new THREE.Scene(); const textQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), textMat); textQuad.frustumCulled = false; textScene.add(textQuad);
 let L = 120;
 function drawText() {
-  const w = Math.round(W * DPR), h = Math.round(H * DPR); textCanvas.width = w; textCanvas.height = h;
+  const w = Math.round(W * DPR), h = Math.round(H * DPR);
+  // a GPU texture can't change size in place: free it so three.js allocates a new one
+  if (textCanvas.width !== w || textCanvas.height !== h) { textCanvas.width = w; textCanvas.height = h; textTex.dispose(); }
   const x = textCanvas.getContext('2d'); x.clearRect(0, 0, w, h);
   L = Math.max(46, Math.min(W * (W < 700 ? 0.15 : 0.072), 150));
   const l = L * DPR, cy = h * 0.43;
